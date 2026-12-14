@@ -1,0 +1,10 @@
+<resources>
+    <string name="title_lab">GHOST    /    ALIGNMENT LAB</string>
+    <string name="native_error">OpenCV did not load. Check the device ABI.</string>
+    <string name="camera_prompt">Use the rear camera to check the printed mat. Images stay in memory.</string>
+    <string name="camera">Enable camera</string>
+    <string name="save">Save reference</string>
+    <string name="reset">Reset reference</string>
+    <string name="locking">Finding mat…</string>
+    <string name="saved">Reference held until reset or restart</string>
+</resources>
