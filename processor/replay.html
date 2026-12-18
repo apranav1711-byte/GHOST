@@ -1,0 +1,901 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GHOST · Spatial video</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#100f17;color:#f8f6ff;font:14px/1.45 system-ui,sans-serif}
+main{width:min(1140px,96%);margin:auto;padding:14px 0 22px}header,nav,.row,.group,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,nav,footer{justify-content:space-between}header{margin:0 0 14px}b{font-size:23px;letter-spacing:-1.2px}small,footer,.note{color:#bab5cd;font-size:12px}
+button,select{background:#282534;border:1px solid #423d52;border-radius:24px;color:#f6f5fb;padding:9px 15px;cursor:pointer;font:inherit}
+button:hover,select:hover{border-color:#cabaff}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #ffd4a4;outline-offset:3px}
+[aria-pressed=true],#play{background:#d6c5ff;color:#1d1530}button:disabled{opacity:.4}#play{min-width:86px}
+#stage{position:relative;overflow:hidden;border-radius:19px;border:1px solid #3d374c;background:#09090e}
+canvas{display:block;width:100%;height:clamp(310px,62svh,820px);cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}#badge,#info{position:absolute;pointer-events:none;top:14px;padding:6px 11px;border-radius:16px;font-size:12px;background:#100d1dd9}
+#badge{left:14px}#info{right:14px;color:#f4cfaa}
+#time{font-variant-numeric:tabular-nums;font-size:13px;color:#ddd7ed}.transport{margin:13px 0}
+input{accent-color:#c8b4ff;margin:0}input[type=range]{min-width:60px;height:32px;cursor:pointer}#seek{flex:1;width:0}
+.arc{flex:1;min-width:190px;max-width:400px}#angle{flex:1;width:0}
+footer{border-top:1px solid #302c3f;padding-top:12px;margin-top:14px}label{cursor:pointer;display:flex;align-items:center;gap:7px}
+a{color:#c8baff}.note{margin-top:12px}#error{color:#ffbd9f}
+@media(max-width:660px){button,select{padding:8px 11px;font-size:13px}canvas{height:47svh;min-height:230px}.group,.row{gap:6px}.arc{min-width:100%;order:3}#badge,#info{font-size:10px;top:8px;padding:4px 7px}#badge{left:8px}#info{right:8px}#time{font-size:11px}#play{min-width:62px}}
+#inspect{margin:12px 0;background:#1a1824;padding:12px;border-radius:14px}
+#inspect canvas{width:calc(50% - 5px);height:180px;min-height:0;margin-top:10px;cursor:default}
+#pose,#confidence{color:#dbcfff;font-size:12px;font-variant-numeric:tabular-nums}
+.arc{max-width:550px;justify-content:center}
+#sweep[aria-pressed=true]{background:#a6efd5}
+main:fullscreen{background:#09090e;width:100%;padding:8px 16px;overflow:auto}
+main:fullscreen #stage canvas{height:calc(100dvh - 190px);max-height:none}
+main:fullscreen header{margin-bottom:6px}
+main:fullscreen .transport{margin:6px 0}
+@media(max-width:660px){main:fullscreen #stage canvas{height:calc(100dvh - 260px)}}
+</style>
+<main>
+<header><b>ghost <small> / Spatial video</small></b>
+<div class="group"><button id="a">Camera A</button><button id="view">3D orbit</button><button id="b">Camera B</button><button id="c" hidden>Camera C</button><button id="d" hidden>Camera D</button><button id="vr" hidden title="Side-by-side for a phone VR viewer">VR</button><button id="ana" hidden title="Red/cyan 3D glasses">3D glasses</button><button id="full">Full screen</button></div></header>
+<div id="stage"><canvas aria-label="Textured video. Drag for a different viewpoint."></canvas><span id="badge">Loading…</span><span id="info"></span></div>
+<div class="row transport"><button id="play">Play</button><input id="seek" aria-label="Timeline" type="range" min="0" value="0"><span id="time"></span>
+<select id="speed" aria-label="Speed"><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option><option value="1.5">1.5×</option></select></div>
+<nav>
+<div class="group"><button id="prev" aria-label="Previous frame">◀</button><button id="next" aria-label="Next frame">▶</button></div>
+<div class="group arc"><button id="sweep">Auto orbit</button><button id="front">Front</button><button id="side">Side</button><span id="pose"></span></div>
+<div class="group"><button id="out" aria-label="Zoom out">−</button><span id="zoom">1.0×</span><button id="in" aria-label="Zoom in">+</button><button id="reset">Reset</button></div>
+</nav>
+<section id="inspect" hidden><div class="row"><strong>Camera detail</strong><span id="confidence"></span><button id="close">Clear point</button></div>
+<div class="row"><canvas id="left"></canvas><canvas id="right"></canvas></div></section>
+<footer><span>Drag to orbit · Click a point to centre and inspect · Scroll to zoom · Shift-drag to pan</span>
+<label id="lockLabel"><input type="checkbox" id="stable">Stable orbit</label><label><input type="checkbox" id="smooth" checked>Smooth gaps</label><label><input type="checkbox" id="detail" checked>Enhance edges</label><label><input type="checkbox" id="strict">Matched only</label><label title="Orbit beyond what the cameras saw. Shows gaps and stretching."><input type="checkbox" id="wide">Wide angles</label></footer>
+<p class="note" id="details"></p><div id="error" role="alert"></div>
+<div class="note" id="credit" hidden><span></span> · <a href="https://huggingface.co/datasets/humyn-labs/APAC-Egocentric-Stereo-Labeled">Dataset</a> · <a href="https://creativecommons.org/licenses/by/4.0/">Licence</a></div>
+</main>
+<script id="clip" type="application/json">__CLIP__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), data=JSON.parse($('clip').textContent), frames=data.frames;
+$('clip').remove();
+const screen=document.querySelector('canvas'), ctx=screen.getContext('2d'), cache=new Map();
+const [dw,dh]=data.depthSize, W=dw*2,H=dh*2, count=W*H;
+let mode=data.supported?'view':'a', yaw=0, pitch=0, zoom=data.assembly?1.68:1, panX=0, panY=data.assembly ? .18 : 0;
+let index=0, current, requested=0, playing=false, timer, paintId, generation=0;
+const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
+const surface=document.createElement('canvas'), draw=surface.getContext('2d');
+surface.width=W;surface.height=H;
+const rendered=draw.createImageData(W,H), pixels=new Uint32Array(rendered.data.buffer);
+const zbuffer=new Float32Array(count), owner=new Int32Array(count);
+let focus=[0,0,1], selection=null, sweeping=false, viewBox, sweepId;
+const focal=data.metric?data.metric.focal*W/data.size[0]:W*.86;
+const baseline=2*data.pivot/focal;
+const degree=Math.PI/180;
+const views=data.views;
+$('lockLabel').style.display=views?'flex':'none';
+$('stable').onchange=()=>{dirty=true;repaint()};
+const depthUnit=data.depthUnit||1024;
+function texturePoint(x,y,eye){
+ const scale=views[eye].textureScale||[1,1];
+ return [x*scale[0],y*scale[1]]
+}
+const eyes=views?views.map((_,i)=>i):[0,1];
+const trueStereo=!views&&!data.metric;
+$('vr').hidden=$('ana').hidden=!trueStereo;
+const mixA=document.createElement('canvas'),mixB=document.createElement('canvas');
+const shift=data.crop||0;
+// Left eye starts at the measured shift, right eye at zero, so the work surface
+// lands at screen depth and nearer hands come forward.
+function eyeCrop(img,left){const w=img.width-shift;return [left?shift:0,0,w,img.height]}
+function anaglyph(a,b){
+ // Left eye feeds red, right eye feeds green and blue.
+ for(const [c,img,tint] of [[mixA,a,'#f00'],[mixB,b,'#0ff']]){
+  const [sx,sy,sw,sh]=eyeCrop(img,img===a);
+  c.width=sw;c.height=sh;const g=c.getContext('2d');
+  g.globalCompositeOperation='copy';g.drawImage(img,sx,sy,sw,sh,0,0,sw,sh);
+  g.globalCompositeOperation='multiply';g.fillStyle=tint;g.fillRect(0,0,c.width,c.height)
+ }
+ const g=mixA.getContext('2d');g.globalCompositeOperation='lighter';g.drawImage(mixB,0,0);g.globalCompositeOperation='source-over';
+ return mixA
+}
+$('c').hidden=eyes.length<3;$('d').hidden=eyes.length<4;
+function worldPoint(eye,x,y,z){
+ const v=views[eye];
+ return v.ray.map((r,i)=>v.center[i]+z*(r[0]*x+r[1]*y+r[2]))
+}
+$('seek').max=frames.length-1;
+if(data.credit){$('credit').hidden=false;$('credit').querySelector('span').textContent=data.credit}
+$('details').textContent=data.supported+' / '+frames.length+' sampled frames support 3D. '+(data.metric?'Calibrated camera pair. ':'Stereo rig · approximate lens and depth scale. ')+
+ (data.refined?'Depth Anything V2 refines the shapes using stereo matches for scale. ':'')+
+ 'Matched only shows regions with stereo support. Smooth gaps estimates colour across small openings. Wider angles can still expose missing surfaces. Check camera crops for wire placement.';
+if(views){
+ $('strict').parentElement.hidden=true;
+ $('details').textContent=eyes.length+' calibrated cameras · The view uses the nearest real camera as you orbit. Tick Stable orbit to keep Camera A as the main texture. Smooth gaps estimates missing colours. Inspect recorded views for detail.';
+ if(data.credit){
+  const links=$('credit').querySelectorAll('a');
+  links[0].href=data.assembly?'https://assembly-101.github.io/':'https://github.com/zju3dv/EasyMocap/blob/master/doc/quickstart.md';
+  links[1].remove()
+ }
+}
+function photo(s,type='jpeg'){
+ if(!s)return Promise.resolve(null);
+ const mime='image/'+type;
+ if(typeof createImageBitmap==='function'&&Uint8Array.fromBase64){
+  const blob=new Blob([Uint8Array.fromBase64(s)],{type:mime});
+  return createImageBitmap(blob,{colorSpaceConversion:'none'})
+ }
+ const image=new Image();
+ image.src='data:'+mime+';base64,'+s;
+ return image.decode().then(()=>image)
+}
+// Rectification is fixed throughout a take. Cache the inverse lens map once
+// and interpolate native sensor coordinates across each mesh triangle.
+const uvMaps=[];
+function textureCoordinates(eye){
+ if(!uvMaps[eye]){
+  const uv=new Float32Array(dw*dh*2);
+  for(let i=0;i<dw*dh;i++){
+   const x=2*(i%dw)+1,y=2*Math.floor(i/dw)+1;
+   const pixel=views?texturePoint(x,y,eye):cameraPoint([(x-W/2)/focal,(y-H/2)/focal,1],eye);
+   uv[2*i]=pixel?pixel[0]-.5:-1;
+   uv[2*i+1]=pixel?pixel[1]-.5:-1
+  }
+  uvMaps[eye]=uv
+ }
+ return uvMaps[eye]
+}
+function nativeTexture(image,eye){
+ const width=image.width,height=image.height;
+ textureCoordinates(eye);
+ const canvas=document.createElement('canvas');
+ canvas.width=width;canvas.height=height;
+ const g=canvas.getContext('2d');
+ g.drawImage(image,0,0);
+ const rgb=g.getImageData(0,0,width,height).data;
+ canvas.width=canvas.height=1;
+ return {rgb,width,height,uv:uvMaps[eye]}
+}
+function sample(texture,u,v){
+ const x=Math.floor(u),y=Math.floor(v);
+ if(x<0||x>=texture.width-1||y<0||y>=texture.height-1)return 0;
+ const dx=u-x,dy=v-y;
+ const row=texture.width*4,i=row*y+4*x,rgb=texture.rgb;
+ let color=0xff000000;
+ for(let channel=0;channel<3;channel++){
+  const k=i+channel;
+  const top=rgb[k]+dx*(rgb[k+4]-rgb[k]);
+  const bottom=rgb[k+row]+dx*(rgb[k+row+4]-rgb[k+row]);
+  color|=Math.round(top+dy*(bottom-top))<<(8*channel)
+ }
+ return color
+}
+async function decode(f){
+ const [a,b,depth,c,d]=await Promise.all([photo(f.src[0]),photo(f.src[1]),photo(f.depth,'png'),photo(f.src[2]),photo(f.src[3])]);
+ if(views&&!gpu){$('error').textContent='Enable WebGL 2 for calibrated orbit.';return {a,b,c,d}}
+ if(!depth)return {a,b};
+ if(gpu)return {a,b,c,d,depth,fields:true,points:true};
+ return softwareFrame(a,b,depth)
+}
+function softwareFrame(a,b,depth){
+ const c=document.createElement('canvas');c.width=dw*eyes.length;c.height=dh;
+ const g=c.getContext('2d');g.drawImage(depth,0,0);
+ const bytes=g.getImageData(0,0,c.width,c.height).data;
+ const fields=[new Int16Array(dw*dh),new Int16Array(dw*dh)];
+ for(let y=0;y<dh;y++)for(let eye=0;eye<2;eye++)for(let x=0;x<dw;x++){
+  const k=4*(2*y*dw+eye*dw+x),code=bytes[k]+256*bytes[k+1];
+  fields[eye][y*dw+x]=bytes[k+2]?code:-code
+ }
+ const colors=[nativeTexture(a,0),nativeTexture(b,1)];
+ return {a,b,fields,colors,points:fields.map(makePoints)}
+}
+function get(i){
+ if(!cache.has(i))cache.set(i,decode(frames[i]));
+ return cache.get(i)
+}
+// Reconstruct XYZ in units of the convergence distance. Each camera has
+// its own principal point after rectification. Positive Z points into the scene.
+function makePoints(field,eye){
+ const points=new Float32Array(field.length*3);
+ for(let i=0;i<field.length;i++){
+  const disparity=(Math.abs(field[i])-1)/4+data.minimum;
+  const z=data.pivot/(disparity+data.pivot);
+  if(!field[i]||z<=0||z>5)continue;
+  points[i*3]=(2*(i%dw)+1-W/2)*z/focal+(eye-.5)*baseline*(1-z);
+  points[i*3+1]=(2*Math.floor(i/dw)+1-H/2)*z/focal;
+  points[i*3+2]=z;
+ }
+ return points
+}
+let offsetX=0,offsetY=0;
+const projected=new Float32Array(dw*dh*3);
+function project(points,field){
+ const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ const strict=$('strict').checked;
+ for(let i=0;i<points.length;i+=3){
+  projected[i+2]=0;
+  if(!points[i+2]||(strict&&field[i/3]<0))continue;
+  const x=points[i]-focus[0],y=points[i+1]-focus[1],z=points[i+2]-focus[2];
+  const along=sy*x+cy*z;
+  const depth=focus[2]+cp*along+sp*y;
+  if(depth<.08)continue;
+  const scale=focal*zoom/depth;
+  projected[i]=W/2+offsetX+(cy*x-sy*z)*scale;
+  projected[i+1]=H/2+offsetY+(cp*y-sp*along)*scale;
+  projected[i+2]=depth
+ }
+}
+// Rasterize adjacent depth samples with a shared Z buffer for both cameras.
+// Small triangles use local affine UVs. Never join opposite sides of a depth jump.
+function triangle(a,b,c,eye,texture,points){
+ const va=a*3,vb=b*3,vc=c*3;
+ const za=projected[va+2],zb=projected[vb+2],zc=projected[vc+2];
+ if(!za||!zb||!zc)return;
+ const minZ=Math.min(points[va+2],points[vb+2],points[vc+2]);
+ if(Math.max(points[va+2],points[vb+2],points[vc+2])>minZ*1.045)return;
+ const ax=projected[va],ay=projected[va+1],bx=projected[vb],by=projected[vb+1],cx=projected[vc],cy=projected[vc+1];
+ const x0=Math.max(0,Math.ceil(Math.min(ax,bx,cx))),x1=Math.min(W-1,Math.floor(Math.max(ax,bx,cx)));
+ const y0=Math.max(0,Math.ceil(Math.min(ay,by,cy))),y1=Math.min(H-1,Math.floor(Math.max(ay,by,cy)));
+ if(x0>x1||y0>y1)return;
+ const det=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax);
+ if(Math.abs(det)<.001)return;
+ const uv=texture.uv,u=uv[2*a],v=uv[2*a+1];
+ const us=uv[2*b]-u,ut=uv[2*c]-u,vs=uv[2*b+1]-v,vt=uv[2*c+1]-v;
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+  const s=((x-ax)*(cy-ay)-(y-ay)*(cx-ax))/det;
+  const t=((y-ay)*(bx-ax)-(x-ax)*(by-ay))/det;
+  if(s<-.0001||t<-.0001||s+t>1.0001)continue;
+  const depth=za+s*(zb-za)+t*(zc-za),k=y*W+x;
+  if(depth>zbuffer[k]+.001)continue;
+  const color=sample(texture,u+s*us+t*ut,v+s*vs+t*vt);
+  if(!color)continue;
+  zbuffer[k]=depth;
+  pixels[k]=color;
+  owner[k]=eye*dw*dh+(s>.5?b:t>.5?c:a)
+ }
+}
+function reproject(){
+ pixels.fill(0xff17141d);zbuffer.fill(Infinity);owner.fill(-1);
+ for(const eye of yaw>=0?[1,0]:[0,1]){
+  const points=current.points[eye],texture=current.colors[eye];
+  project(points,current.fields[eye]);
+  for(let y=0;y<dh-1;y++)for(let x=0;x<dw-1;x++){
+   const i=y*dw+x;
+   triangle(i,i+1,i+dw,eye,texture,points);
+   triangle(i+dw+1,i+dw,i+1,eye,texture,points)
+  }
+ }
+ draw.putImageData(rendered,0,0)
+}
+function cameraPoint(point,eye){
+ if(views){
+  const [x,y,z]=views[eye].projection.map(r=>r[0]*point[0]+r[1]*point[1]+r[2]*point[2]+r[3]);
+  return z>0?[x/z,y/z]:null
+ }
+ const [x,y,z]=point;
+ const u=W/2+focal*(x-(eye-.5)*baseline*(1-z))/z;
+ const v=H/2+focal*y/z;
+ const px=u*data.size[0]/W,py=v*data.size[1]/H;
+ if(!data.metric)return [px+(eye?0:data.crop),py];
+ const lens=data.metric.lenses?.[eye];
+ if(!lens)return null;
+ const [rx,ry,rz]=lens.ray.map(row=>row[0]*px+row[1]*py+row[2]);
+ if(rz<=0)return null;
+ const a=rx/rz,b=ry/rz,r=a*a+b*b;
+ const [k1,k2,p1,p2,k3]=lens.distortion;
+ const radial=1+r*(k1+r*(k2+r*k3));
+ const dx=a*radial+2*p1*a*b+p2*(r+2*a*a);
+ const dy=b*radial+p1*(r+2*b*b)+2*p2*a*b;
+ return [lens.K[0][0]*dx+lens.K[0][2],lens.K[1][1]*dy+lens.K[1][2]]
+}
+let lastInspection;
+function inspect(){
+ $('inspect').hidden=!selection;
+ if(!selection)return;
+ if(viewBox){
+  const [left,top,scale]=viewBox;
+  ctx.beginPath();ctx.arc(left+(W/2+offsetX)*scale,top+(H/2+offsetY)*scale,11*devicePixelRatio,0,Math.PI*2);
+  ctx.strokeStyle='#13111d';ctx.lineWidth=3*devicePixelRatio;ctx.stroke();
+  ctx.strokeStyle='#a0ffdf';ctx.lineWidth=1.5*devicePixelRatio;ctx.stroke()
+ }
+ const signature=[index,selection.time,zoom,screen.width,screen.height,...focus].join('/');
+ if(signature===lastInspection)return;
+ lastInspection=signature;
+ $('confidence').textContent=selection.label+' at '+selection.time+' s · fixed point · compare both views';
+ for(const eye of [0,1]){
+  const canvas=$(eye?'right':'left'),image=eye?current.b:current.a;
+  const centre=cameraPoint(focus,eye);
+  const g=canvas.getContext('2d');
+  canvas.width=Math.round(canvas.clientWidth*devicePixelRatio);
+  canvas.height=Math.round(canvas.clientHeight*devicePixelRatio);
+  g.scale(devicePixelRatio,devicePixelRatio);
+  const x=canvas.clientWidth/2,y=canvas.clientHeight/2;
+  g.fillStyle='#09090e';g.fillRect(0,0,2*x,2*y);
+  const visible=image&&centre&&centre[0]>=0&&centre[0]<image.width&&centre[1]>=0&&centre[1]<image.height;
+  if(visible){
+   const scale=clamp(zoom*1280/image.width,1.5,6);
+   g.drawImage(image,x-centre[0]*scale,y-centre[1]*scale,image.width*scale,image.height*scale);
+   g.beginPath();g.arc(x,y,12,0,Math.PI*2);
+   g.strokeStyle='#111';g.lineWidth=3;g.stroke();
+   g.strokeStyle='#91ffda';g.lineWidth=1.5;g.stroke()
+  }
+  g.fillStyle='#14101dde';g.fillRect(4,4,visible?78:145,24);
+  g.fillStyle='white';g.font='12px system-ui';
+  g.fillText('Camera '+(eye?'B':'A')+(visible?'':' · unavailable'),12,21)
+ }
+}
+// Keep the depth image and both source textures on the GPU while orbiting.
+// The indexed grid is shared by all frames. Only the camera uniforms change.
+function createRenderer(){
+ const canvas=document.createElement('canvas');
+ canvas.width=W;canvas.height=H;
+ const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:true,powerPreference:"high-performance"});
+ if(!gl)return null;
+ const program=gl.createProgram();
+ function compile(kind,source,destination=program){
+  const shader=gl.createShader(kind);
+  gl.shaderSource(shader,source);
+  gl.compileShader(shader);
+  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+  gl.attachShader(destination,shader);
+  gl.deleteShader(shader)
+ }
+ compile(gl.VERTEX_SHADER,`#version 300 es
+ precision highp float;
+ precision highp sampler2D;
+ uniform sampler2D depths;
+ uniform highp int eye;
+ uniform vec4 optics,rotation;
+ uniform mat3 ray;
+ uniform vec3 origin;
+ uniform int viewCount;
+ uniform bool calibrated;
+ uniform float depthUnit;
+ uniform vec3 target;
+ uniform vec3 transform;
+ layout(location=0) in vec2 source;
+ out vec2 uv,grid;
+ out float support,rangeZ;
+ void main(){
+  ivec2 size=textureSize(depths,0)/ivec2(viewCount,1);
+  ivec2 p=ivec2(gl_VertexID%size.x,gl_VertexID/size.x);
+  vec3 code=round(texelFetch(depths,p+ivec2(eye*size.x,0),0).rgb*255.);
+  float value=code.r+256.*code.g;
+  float z=optics.x/max(.001,optics.x+optics.y+(value-1.)*.25);
+  vec2 xy=(vec2(p)*2.+1.-vec2(size))*z/optics.z;
+  xy.x+=(float(eye)-.5)*optics.w*(1.-z);
+  vec3 d=vec3(xy,z)-target;
+  if(calibrated){
+   z=depthUnit/max(1.,value);
+   d=origin+ray*vec3(vec2(p)*2.+1.,1.)*z-target;
+  }
+  float along=rotation.y*d.x+rotation.x*d.z;
+  // Align zero orbit with the overhead lens. Parallax then grows
+  // continuously as the viewer moves away from the captured angle.
+  vec2 pos=vec2(rotation.x*d.x-rotation.y*d.z,rotation.z*d.y-rotation.w*along);
+  float distanceZ=target.z+rotation.z*along+rotation.w*d.y;
+  if(!calibrated)pos.x-=.5*optics.w*(distanceZ-target.z);
+  vec2 ndc=(pos*optics.z*transform.z+transform.xy*distanceZ)/vec2(size);
+  gl_Position=vec4(ndc.x,-ndc.y,distanceZ-.16,distanceZ);
+  uv=source;
+  grid=vec2(p);
+  rangeZ=z;
+  support=value<1.||z>5.?-10.:code.b/255.;
+ }`);
+ compile(gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;
+ uniform sampler2D camera;
+ uniform bool strictMode,picking;
+ uniform highp int eye;
+ uniform vec2 shape;
+ uniform float detail,zoomLevel;
+ in vec2 uv,grid;
+ in float support,rangeZ;
+ out vec4 result;
+ void main(){
+  vec2 stepSize=1./vec2(textureSize(camera,0));
+  vec2 st=(uv+.5)*stepSize;
+  float slope=fwidth(rangeZ);
+  // Reject mesh folds and excessive screen magnification at occlusions.
+  // The other camera can supply its actual texture in these openings.
+  vec2 gx=dFdx(grid),gy=dFdy(grid);
+  float area=(gy.x*gx.y-gx.x*gy.y)*4.*zoomLevel*zoomLevel;
+  // A long narrow triangle can preserve area while smearing an edge.
+  float shear=2.*zoomLevel*max(length(gx),length(gy));
+  if(area<.32 || area<.29*shear)discard;
+  if(support<0.||(strictMode&&support<.999)||slope>.05*rangeZ||
+     any(lessThan(st,vec2(0.)))||any(greaterThan(st,vec2(1.))))discard;
+  if(picking){
+   vec2 ij=round(grid);
+   float id=1.+ij.x+shape.x*(ij.y+shape.y*float(eye));
+   result=vec4(mod(id,256.),mod(floor(id/256.),256.),floor(id/65536.),255.)/255.;
+   return;
+  }
+  vec3 color=texture(camera,st).rgb;
+  vec2 dx=vec2(stepSize.x,0.),dy=vec2(0.,stepSize.y);
+  vec3 neighbours=(texture(camera,st+dx).rgb+texture(camera,st-dx).rgb+
+                   texture(camera,st+dy).rgb+texture(camera,st-dy).rgb)*.25;
+  vec3 edge=clamp(color-neighbours,vec3(-.055),vec3(.055));
+  result=vec4(color+edge*detail,clamp(.45/rangeZ,.01,1.));
+ }`);
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ gl.useProgram(program);
+ const loc={};
+ for(const name of ['ray','origin','viewCount','calibrated','depths','camera','eye','shape','optics','rotation','target','transform','strictMode','picking','detail','zoomLevel'])
+  loc[name]=gl.getUniformLocation(program,name);
+ gl.uniform1f(gl.getUniformLocation(program,'depthUnit'),depthUnit);
+ gl.uniform1i(loc.viewCount,eyes.length);
+ gl.uniform1i(loc.calibrated,!!views);
+ gl.uniform4f(loc.optics,data.pivot,data.minimum,focal,baseline);
+ gl.uniform2f(loc.shape,dw,dh);
+ gl.uniform1i(loc.depths,0);
+ gl.enable(gl.DEPTH_TEST);
+ gl.disable(gl.DITHER);
+ const dimensions=[];
+ const textures=[0,...eyes.map(i=>i+1)].map(unit=>{
+  gl.activeTexture(gl.TEXTURE0+unit);
+  const texture=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,texture);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,unit?gl.LINEAR:gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,unit?gl.LINEAR:gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  return texture
+ });
+ gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
+ const uvBuffers=eyes.map(eye=>{
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+  const uv=textureCoordinates(eye);
+  gl.bufferData(gl.ARRAY_BUFFER,uv,gl.STATIC_DRAW);
+  return gl.getParameter(gl.ARRAY_BUFFER_BINDING)
+ });
+ gl.enableVertexAttribArray(0);
+ function mesh(step){
+  const indices=[];
+  for(let y=0;y<dh-1;y+=step)for(let x=0;x<dw-1;x+=step){
+   const a=y*dw+x,b=a+Math.min(step,dw-x-1),down=Math.min(step,dh-y-1)*dw;
+   indices.push(a,b,a+down,b+down,a+down,b)
+  }
+  const buffer=gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buffer);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(indices),gl.STATIC_DRAW);
+  return {buffer,count:indices.length}
+ }
+ const fine=mesh(1),fast=mesh(2);
+ // Store projected inverse depth in alpha. Empty pixels stay at zero.
+ const framebuffer=gl.createFramebuffer();
+ gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);
+ gl.activeTexture(gl.TEXTURE6);
+ const scene=gl.createTexture();
+ gl.bindTexture(gl.TEXTURE_2D,scene);
+ gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,W,H);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+ gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,scene,0);
+ const depthBuffer=gl.createRenderbuffer();
+ gl.bindRenderbuffer(gl.RENDERBUFFER,depthBuffer);
+ gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,W,H);
+ gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depthBuffer);
+ if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Depth target unavailable');
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+ // Keep the second projection only around the angular handover.
+ gl.activeTexture(gl.TEXTURE7);
+ const alternate=gl.createTexture();
+ gl.bindTexture(gl.TEXTURE_2D,alternate);
+ gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,W,H);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+ const resolve=gl.createProgram();
+ compile(gl.VERTEX_SHADER,`#version 300 es
+ void main(){
+  gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);
+ }`,resolve);
+ compile(gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;
+ precision highp sampler2D;
+ uniform sampler2D scene,alternate;
+ uniform float transition;
+ out vec4 result;
+ vec4 readAt(ivec2 p){
+  if(any(lessThan(p,ivec2(0)))||any(greaterThanEqual(p,textureSize(scene,0))))return vec4(0.);
+  vec4 mainView=texelFetch(scene,p,0);
+  if(transition<=0.)return mainView;
+  vec4 second=texelFetch(alternate,p,0);
+  if(second.a==0.)return mainView;
+  if(mainView.a==0.)return second;
+  // Limit double contours when two moving surfaces disagree at a handover.
+  float difference=length(mainView.rgb-second.rgb);
+  float agreement=1.-smoothstep(.08,.35,difference);
+  float blend=mix(smoothstep(.37,.63,transition),transition,agreement);
+  return mix(mainView,second,blend);
+ }
+ // Require a bounded gap. Prefer the far surface to avoid growing a fingertip.
+ vec4 bridge(ivec2 p,ivec2 axis){
+  vec4 a=vec4(0.),b=vec4(0.);
+  int l=0,r=0;
+  for(int i=1;i<=164;i+=i<16?1:4){
+   if(a.a==0.){a=readAt(p-i*axis);l=i;}
+   if(b.a==0.){b=readAt(p+i*axis);r=i;}
+   if(a.a*b.a>0.||l+r>164)break;
+  }
+  if(a.a*b.a==0.||l+r>164)return vec4(0.);
+  if(abs(a.a-b.a)>.022){
+   ivec2 edge=a.a<b.a?p-l*axis:p+r*axis;
+   ivec2 dir=a.a<b.a?-axis:axis;
+   vec4 farSide=a.a<b.a?a:b;
+   vec3 sum=farSide.rgb;
+   float weight=1.;
+   for(int j=1;j<=8;j++){
+    vec4 candidate=readAt(edge+dir*j);
+    if(abs(candidate.a-farSide.a)<.018){sum+=candidate.rgb;weight++;}
+   }
+   return vec4(sum/weight,farSide.a);
+  }
+  return mix(a,b,float(l)/float(l+r));
+ }
+ void main(){
+  ivec2 p=ivec2(gl_FragCoord.xy);
+  vec4 c=readAt(p);
+  if(c.a==0.){
+   c=bridge(p,ivec2(1,0));
+   if(c.a==0.)c=bridge(p,ivec2(0,1));
+   if(c.a==0.)c=bridge(p,ivec2(1,1));
+   if(c.a==0.)c=bridge(p,ivec2(1,-1));
+  }else{
+   vec4 n=readAt(p+ivec2(0,1)),s=readAt(p-ivec2(0,1));
+   vec4 e=readAt(p+ivec2(1,0)),w=readAt(p-ivec2(1,0));
+   if(min(min(n.a,s.a),min(w.a,e.a))>0.){
+    float edge=max(abs(n.a-s.a),abs(e.a-w.a));
+    c.rgb=mix(c.rgb,(n+s+e+w).rgb*.25,.4*smoothstep(.014,.05,edge));
+   }
+  }
+  result=vec4(c.a==0.?vec3(23.,20.,29.)/255.:c.rgb,1.);
+ }`,resolve);
+ gl.linkProgram(resolve);
+ if(!gl.getProgramParameter(resolve,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(resolve));
+ gl.useProgram(resolve);
+ gl.uniform1i(gl.getUniformLocation(resolve,'scene'),6);
+ gl.uniform1i(gl.getUniformLocation(resolve,'alternate'),7);
+ const transitionLocation=gl.getUniformLocation(resolve,'transition');
+ gl.useProgram(program);
+
+ let uploaded;
+ function drawFrame(picking=false){
+  if(uploaded!==current){
+   [current.depth,current.a,current.b,current.c,current.d].slice(0,eyes.length+1).forEach((image,i)=>{
+    gl.activeTexture(gl.TEXTURE0+i);
+    gl.bindTexture(gl.TEXTURE_2D,textures[i]);
+    if(!dimensions[i]){
+     gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,image.width,image.height);
+     dimensions[i]=true
+    }
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,image)
+   });
+   uploaded=current
+  }
+  const strict=$('strict').checked;
+  const smooth=!strict&&!picking&&$('smooth').checked;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,smooth?framebuffer:null);
+  const grid=views||strict||(!playing&&!sweeping)?fine:fast;
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,grid.buffer);
+  gl.uniform1i(loc.strictMode,strict);
+  gl.uniform1i(loc.picking,picking);
+  gl.uniform1f(loc.detail,$('detail').checked?1.3:0);
+  gl.uniform1f(loc.zoomLevel,zoom);
+  gl.uniform3fv(loc.target,focus);
+  gl.uniform3f(loc.transform,offsetX,offsetY,zoom);
+  gl.uniform4f(loc.rotation,Math.cos(yaw),Math.sin(yaw),Math.cos(pitch),Math.sin(pitch));
+  if(picking)gl.clearColor(0,0,0,1);else gl.clearColor(23/255,20/255,29/255,0);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  // Prefer one camera near the centre to avoid alternating pixels on the same plane.
+  const distance=i=>{
+   const [x,y,z]=views[i].center;
+   // Penalize off-axis cameras when the requested orbit is almost horizontal.
+   // This keeps a high side camera from replacing the front view during a pan.
+   const verticalWeight=1+.5*Math.max(0,1-Math.abs(pitch)*3);
+   return Math.hypot(x+Math.sin(yaw)*Math.cos(pitch),verticalWeight*(y+Math.sin(pitch)),z-1+Math.cos(yaw)*Math.cos(pitch))
+  };
+  const order=views?[...eyes].sort((a,b)=>distance(a)-distance(b)):null;
+  const stable=views&&$('stable').checked;
+  const preferred=stable?0:views?order[0]:(yaw < -Math.atan(baseline)*.75 ? 1 : 0);
+  const front=Math.abs(yaw)+Math.abs(pitch)<.0001;
+  const separation=views?distance(order[1])-distance(order[0]):1;
+  const weight=smooth&&!stable?clamp(1-separation/.15,0,1):0;
+  const transition=.5*weight*weight*(3-2*weight);
+  function projectEye(eye,primary){
+   if(views){
+    gl.uniformMatrix3fv(loc.ray,false,[0,1,2].flatMap(col=>views[eye].ray.map(row=>row[col])));
+    gl.uniform3fv(loc.origin,views[eye].center)
+   }
+   gl.bindBuffer(gl.ARRAY_BUFFER,uvBuffers[eye]);
+   gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+   gl.uniform1i(loc.eye,eye);
+   gl.uniform1i(loc.camera,eye+1);
+   gl.depthRange(eye===primary?0:(views ? .985:.012),1);
+   gl.drawElements(gl.TRIANGLES,grid.count,gl.UNSIGNED_INT,0)
+  }
+  // Keep the primary texture continuous across angles. Other cameras
+  // contribute only where the reference surface has no projection.
+  const drawOrder=stable?eyes:order||(front?[0]:[preferred,1-preferred]);
+  if(transition>0){
+   for(const eye of drawOrder)projectEye(eye,order[1]);
+   gl.activeTexture(gl.TEXTURE7);
+   gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,W,H);
+   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+  }
+  for(const eye of drawOrder)projectEye(eye,preferred);
+  if(smooth){
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+   gl.disable(gl.DEPTH_TEST);
+   gl.useProgram(resolve);
+   gl.uniform1f(transitionLocation,transition);
+   gl.drawArrays(gl.TRIANGLES,0,3);
+   gl.useProgram(program);
+   gl.enable(gl.DEPTH_TEST)
+  }
+ }
+ function hit(x,y){
+  drawFrame(true);
+  const bytes=new Uint8Array(4);
+  gl.readPixels(x,H-1-y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+  drawFrame();
+  return bytes[0]+bytes[1]*256+bytes[2]*65536-1
+ }
+ canvas.addEventListener('webglcontextlost',event=>{
+  event.preventDefault();gpu=null;cache.clear();show(index)
+ });
+ return {canvas,drawFrame,hit}
+}
+
+$('full').hidden=!document.fullscreenEnabled;
+$('full').onclick=async()=>{
+ if(document.fullscreenElement)await document.exitFullscreen();
+ else await document.querySelector('main').requestFullscreen()
+};
+document.onfullscreenchange=()=>{$('full').textContent=document.fullscreenElement?'Exit full screen':'Full screen'};
+let gpu;
+try{gpu=createRenderer()}catch(e){console.warn(e)}
+$('smooth').onchange=()=>{dirty=true;repaint()};
+$('smooth').checked=!!gpu;
+$('detail').disabled=!gpu;
+$('detail').checked=!!gpu;
+$('detail').onchange=()=>{dirty=true;repaint()};
+let dirty=true;
+function render(){
+ if(!current)return;
+ const f=frames[index];
+ if((mode==='vr'||mode==='ana')&&current.b){
+  const w=screen.width,h=screen.height,a=current.a,b=current.b;
+  ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
+  if(mode==='vr'){
+   const sw0=a.width-shift,s=Math.min(w/2/sw0,h/a.height)*zoom,px=sw0*s,py=a.height*s;
+   for(const [img,cx] of [[a,w/4],[b,3*w/4]]){
+    ctx.save();ctx.beginPath();ctx.rect(cx-w/4,0,w/2,h);ctx.clip();
+    ctx.drawImage(img,...eyeCrop(img,img===a),cx-px/2+panX*w/2,(h-py)/2+panY*h,px,py);ctx.restore()
+   }
+   ctx.fillStyle='#333';ctx.fillRect(w/2-1,0,2,h);
+  }else{
+   const img=anaglyph(a,b),s=Math.min(w/img.width,h/img.height)*zoom;
+   ctx.drawImage(img,(w-img.width*s)/2+panX*w,(h-img.height*s)/2+panY*h,img.width*s,img.height*s)
+  }
+  $('badge').textContent=mode==='vr'?'VR · left eye | right eye · recorded frames':'3D glasses · red left, cyan right · recorded frames';
+  viewBox=null;$('info').textContent='True stereo';$('pose').textContent='';
+  $('time').textContent=(f.ms/1000).toFixed(2)+' / '+(frames.at(-1).ms/1000).toFixed(2)+' s';
+  $('seek').value=index;$('zoom').textContent=zoom.toFixed(1)+'×';
+  for(const key of ['a','b','c','d','view','vr','ana'])$(key).setAttribute('aria-pressed',String(mode===key));
+  return
+ }
+ const use3d=mode==='view'&&current.fields;
+ const useB=mode==='b';
+ const src=use3d?(gpu?.canvas||surface):mode==='c'?current.c:mode==='d'?current.d:useB&&current.b?current.b:current.a;
+ const w=screen.width,h=screen.height;
+ const scale=Math.min(w/src.width,h/src.height)*(use3d?1:zoom);
+ const px=src.width*scale,py=src.height*scale;
+ const left=(w-px)/2,top=(h-py)/2;
+ if(use3d){
+  const dx=panX*w/scale,dy=panY*h/scale;
+  if(dirty||dx!==offsetX||dy!==offsetY){
+   offsetX=dx;offsetY=dy;
+   if(gpu)gpu.drawFrame();else reproject();
+   dirty=false
+  }
+ }
+ ctx.clearRect(0,0,w,h);
+ const centre=selection&&!use3d?cameraPoint(focus,src===current.a?0:src===current.c?2:src===current.d?3:1):null;
+ const sourceX=centre?(src.width/2-centre[0])*scale:0;
+ const sourceY=centre?(src.height/2-centre[1])*scale:0;
+ ctx.drawImage(src,left+(use3d?0:panX*w+sourceX),top+(use3d?0:panY*h+sourceY),px,py);
+ const label=src===current.a?'Camera A':src===current.c?'Camera C':src===current.d?'Camera D':'Camera B';
+ viewBox=use3d?[left,top,scale]:null;
+ $('pose').textContent=use3d?Math.round(yaw/degree)+'° / '+Math.round(pitch/degree)+'°':'';
+ $('badge').textContent=use3d?'3D orbit':useB&&!current.b?'B unavailable · Camera A':mode==='view'?'Low coverage · '+label:label;
+ inspect();
+ $('info').textContent=use3d&&views?eyes.length+' cameras':use3d?Math.round(f.coverage*100)+'% matched':'Recorded · '+src.width+' × '+src.height;
+ $('time').textContent=(f.ms/1000).toFixed(2)+' / '+(frames.at(-1).ms/1000).toFixed(2)+' s';
+ $('seek').value=index;$('zoom').textContent=zoom.toFixed(1)+'×';
+ const selected=mode;
+ for(const key of ['a','b','c','d','view','vr','ana'])$(key).setAttribute('aria-pressed',String(selected===key));
+ $('strict').disabled=!use3d;
+ $('smooth').disabled=!gpu||!use3d||$('strict').checked;
+}
+function repaint(){cancelAnimationFrame(paintId);paintId=requestAnimationFrame(render)}
+async function show(i){
+ const token=++generation;requested=clamp(i,0,frames.length-1);
+ const ahead=gpu&&data.size[0]<2200?6:1;
+ for(const k of cache.keys()){
+  if(k>=requested-1&&k<=requested+ahead)continue;
+  const old=cache.get(k);
+  cache.delete(k);
+  old.then(value=>{
+   if(current!==value)for(const image of [value.a,value.b,value.c,value.d,value.depth])image?.close?.()
+  },()=>{})
+ }
+ try{
+  const value=await get(requested);if(token!==generation)return;
+  current=value;index=requested;dirty=true;render();
+  for(let next=index+1;next<=index+ahead&&next<frames.length;next++){
+   get(next).catch(()=>cache.delete(next))
+  }
+ }catch(e){pause();$('error').textContent='A frame could not be decoded. Re-export the recording.'}
+}
+let clockStart,mediaStart,playSession=0;
+function pause(){
+ if(playing&&zoom>2){dirty=true;repaint()}
+ if(playing){generation++;requested=index}
+ playing=false;playSession++;
+ cancelAnimationFrame(timer);
+ $('play').textContent='Play'
+}
+async function tick(now){
+ if(!playing)return;
+ const session=playSession;
+ const target=mediaStart+(now-clockStart)*Number($('speed').value);
+ let next=index;
+ while(next+1<frames.length&&frames[next+1].ms<=target)next++;
+ if(next!==index)await show(next);
+ if(!playing||session!==playSession)return;
+ if(index===frames.length-1)return pause();
+ timer=requestAnimationFrame(tick)
+}
+function syncClock(){
+ clockStart=performance.now();
+ mediaStart=frames[index].ms
+}
+$('speed').onchange=syncClock;
+$('play').onclick=async()=>{
+ if(playing)return pause();
+ if(index===frames.length-1)await show(0);
+ playing=true;
+ $('play').textContent='Pause';
+ syncClock();
+ timer=requestAnimationFrame(tick)
+};
+$('seek').oninput=e=>{pause();show(+e.target.value)};
+function step(d){pause();show(requested+d)}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+// Two close cameras only see a narrow wedge of the scene. Beyond it the
+// renderer has to invent surfaces, so keep the default orbit inside that wedge.
+const span=Math.atan(Math.abs(baseline));
+function limits(){
+ if($('wide').checked)return [-75*degree,75*degree,-65*degree,65*degree];
+ if(views){
+  // Each calibrated camera sits at a known orbit angle around the target.
+  // Allow the arc they span plus a margin where neighbours still overlap.
+  const yaws=views.map(v=>Math.atan2(-v.center[0],1-v.center[2]));
+  const pitches=views.map(v=>Math.atan2(-v.center[1],Math.hypot(v.center[0],1-v.center[2])));
+  const m=12*degree;
+  return [Math.min(...yaws)-m,Math.max(...yaws)+m,Math.min(...pitches)-m,Math.max(...pitches)+m]
+ }
+ // Between the two cameras both views fill each other's gaps. Outside that
+ // arc only one camera sees the scene, so allow just a small overshoot.
+ const margin=3*degree;
+ return [-span-margin,margin,-5*degree,5*degree]
+}
+function move(x,y){
+ const [y0,y1,p0,p1]=limits();
+ mode='view';yaw=clamp(x,y0,y1);pitch=clamp(y,p0,p1);
+ dirty=true;repaint()
+}
+function stopSweep(){
+ cancelAnimationFrame(sweepId);sweeping=false;
+ $('sweep').setAttribute('aria-pressed','false');
+ $('sweep').textContent='Auto orbit'
+}
+$('sweep').onclick=()=>{
+ if(sweeping)return stopSweep();
+ sweeping=true;
+ $('sweep').setAttribute('aria-pressed','true');
+ $('sweep').textContent='Stop orbit';
+ const start=performance.now();
+ function sweep(now){
+  if(!sweeping)return;
+  const phase=(now-start)/1600;
+  if(views){move(.52*Math.sin(phase),.07*Math.sin(phase*2));sweepId=requestAnimationFrame(sweep);return}
+  const arc=Math.min(.34,Math.atan(baseline));
+  move(arc*(Math.cos(phase)-1)*.5,.055*Math.sin(phase));
+  sweepId=requestAnimationFrame(sweep)
+ }
+ sweepId=requestAnimationFrame(sweep)
+};
+$('front').onclick=()=>{stopSweep();move(0,0)};
+$('side').onclick=()=>{stopSweep();move(views?-.49:-Math.min(20*degree,Math.atan(baseline)),-4*degree)};
+$('strict').onchange=()=>{dirty=true;repaint()};
+$('wide').onchange=()=>move(yaw,pitch);
+for(const k of ['a','b','c','d','view','vr','ana'])$(k).onclick=()=>{
+ stopSweep();
+ if(selection)panX=panY=0;
+ mode=k;repaint()
+};
+function reset(){
+ stopSweep();selection=null;focus=[0,0,1];zoom=1;panX=panY=0;move(0,0)
+}
+$('close').onclick=reset;
+function pick(e){
+ if(!viewBox||!current.points||dirty)return;
+ const [left,top,scale]=viewBox;
+ const x=Math.floor((e.offsetX*screen.width/screen.clientWidth-left)/scale);
+ const y=Math.floor((e.offsetY*screen.height/screen.clientHeight-top)/scale);
+ if(x<0||x>=W||y<0||y>=H)return;
+ const hit=gpu?gpu.hit(x,y):owner[y*W+x];
+ if(hit<0){$('error').textContent='No surface here. Pick a visible point.';return}
+ $('error').textContent='';
+ const eye=Math.floor(hit/(dw*dh)),i=hit%(dw*dh);
+ pause();stopSweep();
+ if(gpu){
+  const c=document.createElement('canvas');
+  c.width=dw*eyes.length;c.height=dh;
+  const g=c.getContext('2d');
+  g.drawImage(current.depth,0,0);
+  const x=i%dw,y=Math.floor(i/dw);
+  const [lo,hi,supported]=g.getImageData(eye*dw+x,y,1,1).data;
+  const z=data.pivot/(data.pivot+data.minimum+(lo+256*hi-1)/4);
+  focus=views?worldPoint(eye,2*x+1,2*y+1,depthUnit/(lo+256*hi)):[(2*x+1-dw)*z/focal+(eye-.5)*baseline*(1-z),(2*y+1-dh)*z/focal,z];
+  selection={time:(frames[index].ms/1000).toFixed(2),label:supported?'Stereo match':'Estimated depth'}
+ }else{
+ focus=current.points[eye].slice(3*i,3*i+3);
+ selection={time:(frames[index].ms/1000).toFixed(2),label:current.fields[eye][i]>0?'Stereo match':'Estimated depth'};
+ }
+ panX=panY=0;zoom=Math.max(zoom,1.6);dirty=true;repaint()
+}
+function magnify(r,x=0,y=0){
+ dirty=true;
+ const old=zoom;zoom=clamp(zoom*r,1,8);
+ panX=x+(panX-x)*zoom/old;panY=y+(panY-y)*zoom/old;
+ if(zoom===1)panX=panY=0;
+ repaint()
+}
+$('in').onclick=()=>magnify(1.35);$('out').onclick=()=>magnify(1/1.35);
+screen.onwheel=e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.0015),e.offsetX/screen.clientWidth-.5,e.offsetY/screen.clientHeight-.5)};
+$('reset').onclick=screen.ondblclick=reset;
+let tap;
+screen.onpointerup=e=>{
+ if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<4)pick(e);
+ tap=null
+};
+const pointers=new Map();
+function pinch(){const [a,b]=pointers.values();return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
+screen.onpointerdown=e=>{
+ stopSweep();
+ tap=pointers.size||e.shiftKey?null:{x:e.clientX,y:e.clientY};
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});screen.setPointerCapture(e.pointerId)};
+screen.onpointermove=e=>{
+ const prev=pointers.get(e.pointerId);if(!prev)return;
+ const multi=pointers.size===2,old=multi?pinch():1;
+ const dx=(e.clientX-prev.x)/screen.clientWidth,dy=(e.clientY-prev.y)/screen.clientHeight;
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(multi||e.shiftKey||mode!=='view'){
+  if(multi)magnify(pinch()/old);
+  panX=clamp(panX+dx/pointers.size,-zoom*.48,zoom*.48);
+  panY=clamp(panY+dy/pointers.size,-zoom*.48,zoom*.48);repaint()
+ }else{
+  if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<4)return;
+  tap=null;
+  move(yaw+dx*2.6,pitch-dy*1.9)
+ }
+};
+screen.onlostpointercapture=e=>pointers.delete(e.pointerId);
+document.onkeydown=e=>{
+ if(['SELECT','INPUT'].includes(e.target.tagName))return;
+ if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();$('play').click()}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight')step(e.key==='ArrowLeft'?-1:1)
+};
+document.onvisibilitychange=()=>{if(document.hidden){pause();stopSweep()}};
+new ResizeObserver(()=>{
+ const dpr=Math.min(devicePixelRatio,2);
+ screen.width=Math.round(screen.clientWidth*dpr);screen.height=Math.round(screen.clientHeight*dpr);repaint()
+}).observe(screen);
+show(Math.max(0,frames.findIndex(f=>f.depth)))
+</script></html>

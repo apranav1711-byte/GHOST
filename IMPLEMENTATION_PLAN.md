@@ -1,5 +1,7 @@
 # GHOST · Delivery plan
 
+**Round 2 is now active.** Use the [interactive video plan](ROUND_2_PLAN.md) for the two-camera architecture, circuit-board inspection tests and submission schedule. The material below preserves the earlier single-camera proposal.
+
 **14 December 2026 · First engineering build authorised.** [Project proposal](submission/GHOST-ThreeSix.pdf) · [Detailed schedule](docs/09-delivery.md) · [Acceptance tests](docs/06-validation.md)
 
 **The proof** — An instructor chooses the order, records it, and hands the lesson to a learner at an identical mat. A phone across the table must guide the correct move, reject a reversed piece and stop checking when it loses the reference. Change the order and repeat without changing code. The target is one repeatable bench setup with fewer instructor interventions.
