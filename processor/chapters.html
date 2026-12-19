@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ghost · Electronics soldering</title>
+<style>
+body{margin:0;background:#121518;color:white;font:15px system-ui;display:grid;height:100dvh;grid-template-rows:auto 1fr}
+header{display:flex;align-items:center;gap:14px;padding:8px 3%;flex-wrap:wrap}
+select{background:#cef1fb;color:#111;border:0;border-radius:8px;padding:8px;font:inherit}
+iframe{border:none;width:100%;height:100%}a{color:#cef1fb;font-size:12px}
+</style>
+<header><strong>Ghost / Electronics soldering</strong>
+<select aria-label="Chapter"></select>
+<a href="https://huggingface.co/datasets/humyn-labs/APAC-Egocentric-Stereo-Labeled">Humyn Labs · APAC Stereo</a>
+<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></header>
+<iframe title="Interactive stereo replay" allow="fullscreen"></iframe>
+<script>
+const menu=document.querySelector('select'), viewer=document.querySelector('iframe');
+let advance=false, wasPlaying=false;
+function openPart(auto){
+  advance=auto;wasPlaying=false;
+  viewer.src=menu.value;
+}
+menu.onchange=()=>openPart(false);
+viewer.onload=()=>{
+  const doc=viewer.contentDocument;
+  if(!doc || !doc.querySelector('#play'))return;
+  const monitor=setInterval(()=>{
+    if(doc!==viewer.contentDocument){clearInterval(monitor);return}
+    const play=doc.querySelector('#play'),seek=doc.querySelector('#seek');
+    if(advance && +seek.max>0){advance=false;play.click()}
+    const playing=play.textContent==='Pause';
+    if(wasPlaying && !playing && seek.value===seek.max && menu.selectedIndex+1<menu.length){
+      clearInterval(monitor);menu.selectedIndex++;openPart(true);return
+    }
+    wasPlaying=playing;
+  },120);
+};
+fetch('chapters.json').then(r=>r.json()).then(parts=>{
+ for(const part of parts)menu.add(new Option('From '+part.start+' s',part.file));
+ openPart(false)
+}).catch(()=>menu.add(new Option('Open through the Ghost server')));
+</script></html>

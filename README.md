@@ -1,6 +1,22 @@
 # GHOST · Copy and paste a human skill into reality
 
-**Team ThreeSix · Productivity · Round 1 proposal**
+**Team ThreeSix · Productivity · Round 2**
+
+GHOST Stereo Studio turns synchronized recordings of a hands-on task into an offline, interactive replay. A learner can pause at the moment a wire touches the board, orbit within the recorded camera angles, zoom in and inspect the original views at the same instant.
+
+### Android submission app
+
+The learner and professional app uses the existing Ghost UI with a laptop-hosted Wi-Fi library. Professionals publish a replay and share its link in their YouTube description. Learners open the matching lesson, inspect it in 3D and save it. See [setup and demo instructions](SUBMISSION_APP.md). Build output: `output/GHOST-Submission.apk`.
+
+### Try Stereo Studio
+
+1. Set up two fixed phones and record the same task using the [capture checklist](CAPTURE.md).
+2. Start the local Studio with `python processor/studio.py`. Follow the [Studio guide](processor/README.md) to calibrate the cameras, check the clips and export the replay.
+3. Open the exported HTML in Chrome or Edge. Drag to orbit, then select a recorded camera to inspect a fingertip or component. Wide orbits can expose gaps where the cameras had no clear view.
+
+The first breadboard test asks whether a learner can distinguish E12 from E13 using the recorded evidence. The processor has synthetic tests and dataset demos. Validation on the team's own phone recordings and automatic hole identification are still pending. Android lesson playback is implemented and tested in the emulator. The [Round 2 plan](ROUND_2_PLAN.md) describes those milestones.
+
+## Round 1 proposal and alignment lab
 
 Imagine pointing your phone at a workbench and seeing a transparent hand guide you through a task, one move at a time. When you turn a piece the wrong way, an arrow shows you how to fix it.
 
@@ -61,3 +77,14 @@ Once flat assembly works reliably, we want to test two calibrated phone cameras 
 | [Architecture](docs/03-architecture.md) · [Lesson format](docs/04-lesson.md) | Camera alignment, replay and data handling |
 | [Physical kit](docs/05-lab.md) · [Tests](docs/06-validation.md) | Print dimensions and validation plan |
 | [Technical decisions](docs/08-decisions.md) · [Generator scripts](tools/) | Design tradeoffs, references and original media sources |
+ 
+## One-minute electronics replay
+
+[Source recording](https://huggingface.co/datasets/humyn-labs/APAC-Egocentric-Stereo-Labeled/blob/main/videos/49bcaace-d2b6-4095-a413-8e4dfbffaf5a_sbs_rectified.mp4) by Humyn Labs, APAC Egocentric Stereo, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Save as tmp/original-stereo.mp4. With the processor dependencies, FFmpeg on PATH and local depth model installed, run from the repository root.
+
+```powershell
+python processor/stereo_chapters.py tmp/original-stereo.mp4 output/round2 --credit "Humyn Labs · APAC Egocentric Stereo · 49bcaace · CC BY 4.0 · resized and reconstructed in Ghost"
+python -m http.server 8190 --bind 127.0.0.1 --directory output/round2
+```
+
+Open http://127.0.0.1:8190/ and press Play. Each chapter loads separately. The 729 sampled frames use a rectified stereo pair at 960×540 per eye. Stereo support averages roughly 53% of the image. Compare the camera views for detail around occlusions. This benchmark bypasses automatic phone calibration. The long replay files are generated locally.

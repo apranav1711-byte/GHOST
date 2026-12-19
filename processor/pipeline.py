@@ -16,7 +16,7 @@ BONES = [(0,1),(1,2),(2,3),(3,4),(0,5),(5,6),(6,7),(7,8),
          (15,16),(13,17),(17,18),(18,19),(19,20),(17,0)]
 
 
-def frames(path, seconds=90):
+def frames(path, seconds=90, allow_portrait=False):
     with av.open(str(path), format="mov", options={"enable_drefs":"0"}) as video:
         require(len(video.streams.video)==1,"Expected one video stream.")
         stream = video.streams.video[0]
@@ -40,7 +40,7 @@ def frames(path, seconds=90):
                 layout = current
             require(layout==current,"Camera orientation changed during recording.")
             image = np.rot90(frame.to_ndarray(format="bgr24"),rotation//90).copy()
-            require(image.shape[1] >= image.shape[0],"Use landscape video for both phones.")
+            require(allow_portrait or image.shape[1] >= image.shape[0],"Use landscape video for both phones.")
             yield t,image
         require(prev > 0,"Empty or unreadable video.")
 

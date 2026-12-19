@@ -44,7 +44,7 @@ main:fullscreen .transport{margin:6px 0}
 <section id="inspect" hidden><div class="row"><strong>Camera detail</strong><span id="confidence"></span><button id="close">Clear point</button></div>
 <div class="row"><canvas id="left"></canvas><canvas id="right"></canvas></div></section>
 <footer><span>Drag to orbit · Click a point to centre and inspect · Scroll to zoom · Shift-drag to pan</span>
-<label id="lockLabel"><input type="checkbox" id="stable">Stable orbit</label><label><input type="checkbox" id="smooth" checked>Smooth gaps</label><label><input type="checkbox" id="detail" checked>Enhance edges</label><label><input type="checkbox" id="strict">Matched only</label><label title="Orbit beyond what the cameras saw. Shows gaps and stretching."><input type="checkbox" id="wide">Wide angles</label></footer>
+<label id="lockLabel"><input type="checkbox" id="stable">Stable orbit</label><label><input type="checkbox" id="smooth" checked>Smooth gaps</label><label><input type="checkbox" id="detail">Enhance edges</label><label><input type="checkbox" id="strict">Matched only</label><label title="Orbit beyond what the cameras saw. Shows gaps and stretching."><input type="checkbox" id="wide">Wide angles</label></footer>
 <p class="note" id="details"></p><div id="error" role="alert"></div>
 <div class="note" id="credit" hidden><span></span> · <a href="https://huggingface.co/datasets/humyn-labs/APAC-Egocentric-Stereo-Labeled">Dataset</a> · <a href="https://creativecommons.org/licenses/by/4.0/">Licence</a></div>
 </main>
@@ -106,6 +106,8 @@ $('details').textContent=data.supported+' / '+frames.length+' sampled frames sup
 if(views){
  $('strict').parentElement.hidden=true;
  $('details').textContent=eyes.length+' calibrated cameras · The view uses the nearest real camera as you orbit. Tick Stable orbit to keep Camera A as the main texture. Smooth gaps estimates missing colours. Inspect recorded views for detail.';
+ if(data.automatic)$('details').textContent='Automatically estimated cameras · '+(data.static?'Still-scene reconstruction. ':'Audio-aligned replay. ')+'Depth and hidden surfaces are estimates. Camera views preserve the recorded evidence; check them for fine details. Wider rotations may reveal missing surfaces.';
+ if(data.sourceSelection)$('details').textContent+=' Used uploaded videos '+data.sourceSelection.selected.join(', ')+' of '+data.sourceSelection.uploaded+'. Other clips were evaluated, not fused.';
  if(data.credit){
   const links=$('credit').querySelectorAll('a');
   links[0].href=data.assembly?'https://assembly-101.github.io/':'https://github.com/zju3dv/EasyMocap/blob/master/doc/quickstart.md';
@@ -373,7 +375,7 @@ function createRenderer(){
   gl_Position=vec4(ndc.x,-ndc.y,distanceZ-.16,distanceZ);
   uv=source;
   grid=vec2(p);
-  rangeZ=z;
+  rangeZ=distanceZ;
   support=value<1.||z>5.?-10.:code.b/255.;
  }`);
  compile(gl.FRAGMENT_SHADER,`#version 300 es
@@ -382,17 +384,17 @@ function createRenderer(){
  uniform bool strictMode,picking;
  uniform highp int eye;
  uniform vec2 shape;
- uniform float detail,zoomLevel;
+ uniform float detail,zoomLevel,renderScale;
  in vec2 uv,grid;
  in float support,rangeZ;
  out vec4 result;
  void main(){
   vec2 stepSize=1./vec2(textureSize(camera,0));
   vec2 st=(uv+.5)*stepSize;
-  float slope=fwidth(rangeZ);
+  float slope=fwidth(rangeZ)*renderScale;
   // Reject mesh folds and excessive screen magnification at occlusions.
   // The other camera can supply its actual texture in these openings.
-  vec2 gx=dFdx(grid),gy=dFdy(grid);
+  vec2 gx=dFdx(grid)*renderScale,gy=dFdy(grid)*renderScale;
   float area=(gy.x*gx.y-gx.x*gy.y)*4.*zoomLevel*zoomLevel;
   // A long narrow triangle can preserve area while smearing an edge.
   float shear=2.*zoomLevel*max(length(gx),length(gy));
@@ -406,7 +408,8 @@ function createRenderer(){
    return;
   }
   vec3 color=texture(camera,st).rgb;
-  vec2 dx=vec2(stepSize.x,0.),dy=vec2(0.,stepSize.y);
+  // Sharpen at the projected pixel footprint, not full-resolution texel spacing.
+  vec2 dx=dFdx(st),dy=dFdy(st);
   vec3 neighbours=(texture(camera,st+dx).rgb+texture(camera,st-dx).rgb+
                    texture(camera,st+dy).rgb+texture(camera,st-dy).rgb)*.25;
   vec3 edge=clamp(color-neighbours,vec3(-.055),vec3(.055));
@@ -416,7 +419,7 @@ function createRenderer(){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
  gl.useProgram(program);
  const loc={};
- for(const name of ['ray','origin','viewCount','calibrated','depths','camera','eye','shape','optics','rotation','target','transform','strictMode','picking','detail','zoomLevel'])
+ for(const name of ['ray','origin','viewCount','calibrated','depths','camera','eye','shape','optics','rotation','target','transform','strictMode','picking','detail','zoomLevel','renderScale'])
   loc[name]=gl.getUniformLocation(program,name);
  gl.uniform1f(gl.getUniformLocation(program,'depthUnit'),depthUnit);
  gl.uniform1i(loc.viewCount,eyes.length);
@@ -427,14 +430,16 @@ function createRenderer(){
  gl.enable(gl.DEPTH_TEST);
  gl.disable(gl.DITHER);
  const dimensions=[];
+ const anisotropy=gl.getExtension('EXT_texture_filter_anisotropic');
  const textures=[0,...eyes.map(i=>i+1)].map(unit=>{
   gl.activeTexture(gl.TEXTURE0+unit);
   const texture=gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D,texture);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,unit?gl.LINEAR:gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,unit?gl.LINEAR_MIPMAP_LINEAR:gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,unit?gl.LINEAR:gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  if(unit&&anisotropy)gl.texParameterf(gl.TEXTURE_2D,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
   return texture
  });
  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
@@ -456,14 +461,14 @@ function createRenderer(){
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(indices),gl.STATIC_DRAW);
   return {buffer,count:indices.length}
  }
- const fine=mesh(1),fast=mesh(2);
+ const fine=mesh(1);
  // Store projected inverse depth in alpha. Empty pixels stay at zero.
  const framebuffer=gl.createFramebuffer();
  gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);
  gl.activeTexture(gl.TEXTURE6);
  const scene=gl.createTexture();
  gl.bindTexture(gl.TEXTURE_2D,scene);
- gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,W,H);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,scene,0);
  const depthBuffer=gl.createRenderbuffer();
@@ -476,7 +481,7 @@ function createRenderer(){
  gl.activeTexture(gl.TEXTURE7);
  const alternate=gl.createTexture();
  gl.bindTexture(gl.TEXTURE_2D,alternate);
- gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,W,H);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
  const resolve=gl.createProgram();
  compile(gl.VERTEX_SHADER,`#version 300 es
@@ -487,7 +492,7 @@ function createRenderer(){
  precision highp float;
  precision highp sampler2D;
  uniform sampler2D scene,alternate;
- uniform float transition;
+ uniform float transition,renderScale;
  out vec4 result;
  vec4 readAt(ivec2 p){
   if(any(lessThan(p,ivec2(0)))||any(greaterThanEqual(p,textureSize(scene,0))))return vec4(0.);
@@ -498,20 +503,22 @@ function createRenderer(){
   if(mainView.a==0.)return second;
   // Limit double contours when two moving surfaces disagree at a handover.
   float difference=length(mainView.rgb-second.rgb);
-  float agreement=1.-smoothstep(.08,.35,difference);
-  float blend=mix(smoothstep(.37,.63,transition),transition,agreement);
+  float agreement=1.-smoothstep(.04,.12,difference);
+  float depthAgreement=1.-smoothstep(.004,.012,abs(mainView.a-second.a));
+  float blend=transition*agreement*depthAgreement;
   return mix(mainView,second,blend);
  }
  // Require a bounded gap. Prefer the far surface to avoid growing a fingertip.
  vec4 bridge(ivec2 p,ivec2 axis){
+  axis=ivec2(round(vec2(axis)*max(1.,renderScale)));
   vec4 a=vec4(0.),b=vec4(0.);
   int l=0,r=0;
-  for(int i=1;i<=164;i+=i<16?1:4){
+  for(int i=1;i<=8;i++){
    if(a.a==0.){a=readAt(p-i*axis);l=i;}
    if(b.a==0.){b=readAt(p+i*axis);r=i;}
-   if(a.a*b.a>0.||l+r>164)break;
+   if(a.a*b.a>0.||l+r>8)break;
   }
-  if(a.a*b.a==0.||l+r>164)return vec4(0.);
+  if(a.a*b.a==0.||l+r>8)return vec4(0.);
   if(abs(a.a-b.a)>.022){
    ivec2 edge=a.a<b.a?p-l*axis:p+r*axis;
    ivec2 dir=a.a<b.a?-axis:axis;
@@ -535,8 +542,9 @@ function createRenderer(){
    if(c.a==0.)c=bridge(p,ivec2(1,1));
    if(c.a==0.)c=bridge(p,ivec2(1,-1));
   }else{
-   vec4 n=readAt(p+ivec2(0,1)),s=readAt(p-ivec2(0,1));
-   vec4 e=readAt(p+ivec2(1,0)),w=readAt(p-ivec2(1,0));
+   int pixelStep=max(1,int(round(renderScale)));
+   vec4 n=readAt(p+ivec2(0,pixelStep)),s=readAt(p-ivec2(0,pixelStep));
+   vec4 e=readAt(p+ivec2(pixelStep,0)),w=readAt(p-ivec2(pixelStep,0));
    if(min(min(n.a,s.a),min(w.a,e.a))>0.){
     float edge=max(abs(n.a-s.a),abs(e.a-w.a));
     c.rgb=mix(c.rgb,(n+s+e+w).rgb*.25,.4*smoothstep(.014,.05,edge));
@@ -550,30 +558,52 @@ function createRenderer(){
  gl.uniform1i(gl.getUniformLocation(resolve,'scene'),6);
  gl.uniform1i(gl.getUniformLocation(resolve,'alternate'),7);
  const transitionLocation=gl.getUniformLocation(resolve,'transition');
+ const resolveScaleLocation=gl.getUniformLocation(resolve,'renderScale');
  gl.useProgram(program);
 
- let uploaded;
+ function resize(){
+  // Match the displayed image footprint while keeping the mesh at depth resolution.
+  const fit=Math.min(screen.width/W,screen.height/H);
+  const limit=Math.min(2,gl.getParameter(gl.MAX_TEXTURE_SIZE)/Math.max(W,H));
+  const scale=Math.min(fit,limit);
+  const width=Math.max(1,Math.round(W*scale)),height=Math.max(1,Math.round(H*scale));
+  if(canvas.width===width&&canvas.height===height)return false;
+  canvas.width=width;canvas.height=height;
+  for(const [unit,texture] of [[6,scene],[7,alternate]]){
+   gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  }
+  gl.bindRenderbuffer(gl.RENDERBUFFER,depthBuffer);
+  gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,width,height);
+  return true;
+ }
+
+ let uploaded,previousPreferred;
  function drawFrame(picking=false){
+  resize();gl.viewport(0,0,canvas.width,canvas.height);
+  gl.uniform1f(loc.renderScale,canvas.width/W);
   if(uploaded!==current){
    [current.depth,current.a,current.b,current.c,current.d].slice(0,eyes.length+1).forEach((image,i)=>{
     gl.activeTexture(gl.TEXTURE0+i);
     gl.bindTexture(gl.TEXTURE_2D,textures[i]);
     if(!dimensions[i]){
-     gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,image.width,image.height);
+     const levels=i?1+Math.floor(Math.log2(Math.max(image.width,image.height))):1;
+     gl.texStorage2D(gl.TEXTURE_2D,levels,gl.RGBA8,image.width,image.height);
      dimensions[i]=true
     }
-    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,image)
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,image);
+    if(i)gl.generateMipmap(gl.TEXTURE_2D);
    });
    uploaded=current
   }
   const strict=$('strict').checked;
   const smooth=!strict&&!picking&&$('smooth').checked;
   gl.bindFramebuffer(gl.FRAMEBUFFER,smooth?framebuffer:null);
-  const grid=views||strict||(!playing&&!sweeping)?fine:fast;
+  const grid=fine;
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,grid.buffer);
   gl.uniform1i(loc.strictMode,strict);
   gl.uniform1i(loc.picking,picking);
-  gl.uniform1f(loc.detail,$('detail').checked?1.3:0);
+  gl.uniform1f(loc.detail,$('detail').checked?.45:0);
   gl.uniform1f(loc.zoomLevel,zoom);
   gl.uniform3fv(loc.target,focus);
   gl.uniform3f(loc.transform,offsetX,offsetY,zoom);
@@ -590,7 +620,12 @@ function createRenderer(){
   };
   const order=views?[...eyes].sort((a,b)=>distance(a)-distance(b)):null;
   const stable=views&&$('stable').checked;
-  const preferred=stable?0:views?order[0]:(yaw < -Math.atan(baseline)*.75 ? 1 : 0);
+  let preferred=stable?0:views?order[0]:(yaw < -Math.atan(baseline)*.75 ? 1 : 0);
+  // Keep the camera until another view is clearly closer.
+  if(views&&!stable&&previousPreferred!==undefined&&
+     distance(previousPreferred)-distance(preferred)<.035)preferred=previousPreferred;
+  previousPreferred=preferred;
+  if(order)order.sort((a,b)=>(a===preferred?-1:b===preferred?1:distance(a)-distance(b)));
   const front=Math.abs(yaw)+Math.abs(pitch)<.0001;
   const separation=views?distance(order[1])-distance(order[0]):1;
   const weight=smooth&&!stable?clamp(1-separation/.15,0,1):0;
@@ -613,7 +648,7 @@ function createRenderer(){
   if(transition>0){
    for(const eye of drawOrder)projectEye(eye,order[1]);
    gl.activeTexture(gl.TEXTURE7);
-   gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,W,H);
+   gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,canvas.width,canvas.height);
    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   }
   for(const eye of drawOrder)projectEye(eye,preferred);
@@ -622,6 +657,7 @@ function createRenderer(){
    gl.disable(gl.DEPTH_TEST);
    gl.useProgram(resolve);
    gl.uniform1f(transitionLocation,transition);
+   gl.uniform1f(resolveScaleLocation,canvas.width/W);
    gl.drawArrays(gl.TRIANGLES,0,3);
    gl.useProgram(program);
    gl.enable(gl.DEPTH_TEST)
@@ -630,14 +666,14 @@ function createRenderer(){
  function hit(x,y){
   drawFrame(true);
   const bytes=new Uint8Array(4);
-  gl.readPixels(x,H-1-y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+  gl.readPixels(Math.floor(x*canvas.width/W),canvas.height-1-Math.floor(y*canvas.height/H),1,1,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
   drawFrame();
   return bytes[0]+bytes[1]*256+bytes[2]*65536-1
  }
  canvas.addEventListener('webglcontextlost',event=>{
   event.preventDefault();gpu=null;cache.clear();show(index)
  });
- return {canvas,drawFrame,hit}
+ return {canvas,drawFrame,hit,resize}
 }
 
 $('full').hidden=!document.fullscreenEnabled;
@@ -651,7 +687,7 @@ try{gpu=createRenderer()}catch(e){console.warn(e)}
 $('smooth').onchange=()=>{dirty=true;repaint()};
 $('smooth').checked=!!gpu;
 $('detail').disabled=!gpu;
-$('detail').checked=!!gpu;
+$('detail').checked=false;
 $('detail').onchange=()=>{dirty=true;repaint()};
 let dirty=true;
 function render(){
@@ -679,6 +715,7 @@ function render(){
   return
  }
  const use3d=mode==='view'&&current.fields;
+ if(use3d&&gpu&&gpu.resize())dirty=true;
  const useB=mode==='b';
  const src=use3d?(gpu?.canvas||surface):mode==='c'?current.c:mode==='d'?current.d:useB&&current.b?current.b:current.a;
  const w=screen.width,h=screen.height;
@@ -686,7 +723,8 @@ function render(){
  const px=src.width*scale,py=src.height*scale;
  const left=(w-px)/2,top=(h-py)/2;
  if(use3d){
-  const dx=panX*w/scale,dy=panY*h/scale;
+  const logicalScale=Math.min(w/W,h/H);
+  const dx=panX*w/logicalScale,dy=panY*h/logicalScale;
   if(dirty||dx!==offsetX||dy!==offsetY){
    offsetX=dx;offsetY=dy;
    if(gpu)gpu.drawFrame();else reproject();
@@ -699,7 +737,7 @@ function render(){
  const sourceY=centre?(src.height/2-centre[1])*scale:0;
  ctx.drawImage(src,left+(use3d?0:panX*w+sourceX),top+(use3d?0:panY*h+sourceY),px,py);
  const label=src===current.a?'Camera A':src===current.c?'Camera C':src===current.d?'Camera D':'Camera B';
- viewBox=use3d?[left,top,scale]:null;
+ viewBox=use3d?[left,top,px/W]:null;
  $('pose').textContent=use3d?Math.round(yaw/degree)+'° / '+Math.round(pitch/degree)+'°':'';
  $('badge').textContent=use3d?'3D orbit':useB&&!current.b?'B unavailable · Camera A':mode==='view'?'Low coverage · '+label:label;
  inspect();

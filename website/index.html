@@ -1,43 +1,129 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10101a">
-  <meta name="description" content="GHOST turns a recorded hand movement into a guide on your own workbench. Explore our Android spatial learning prototype.">
-  <title>GHOST — A skill. A second life.</title>
-  <link rel="icon" href="./assets/ghost.svg" type="image/svg+xml">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#9ec3ef">
+  <meta name="description" content="Turn two phone recordings into an interactive 3D replay with Ghost. Try a real example and see a hands-on skill from another angle.">
+  <title>Ghost — Interactive 3D replays</title>
+  <link rel="icon" href="./assets/ghost.svg">
+  <link rel="preload" href="./assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/dmsans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/sky.webp" as="image">
   <link rel="stylesheet" href="./style.css">
-  <link rel="stylesheet" href="./refinement.css">
-  <script src="./main.js" defer></script>
+  <script defer src="./main.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  <div class="page-progress" aria-hidden="true"></div>
-  <header class="nav"><a class="brand" href="#" aria-label="GHOST home"><img src="./assets/ghost.svg" alt="" width="26" height="30">ghost</a><nav aria-label="Main navigation"><a href="#experience">The experience</a><a href="#film">Watch the film</a></nav><a class="nav-cta" href="#get-ghost">Meet your ghost <span aria-hidden="true">↗</span></a></header>
+  <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v18m-8-8 8 8 8-8"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6 4q0-2 2-1l13 8q1.5 1 0 2L8 21q-2 1-2-1Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.5"/></symbol>
+    <symbol id="close-icon" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  </svg>
+  <header class="header">
+    <a class="brand" href="#main" aria-label="Ghost home"><img src="./assets/ghost.svg" width="32" height="32" alt="">ghost</a>
+    <nav id="navigation" aria-label="Main navigation">
+      <a href="#replays">Replays</a>
+      <a href="#experience">How it works</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="actions">
+      <a class="button" href="#get-ghost">Get Ghost <svg aria-hidden="true"><use href="#out"/></svg></a>
+      <button id="menu" aria-label="Menu" aria-controls="navigation" aria-expanded="false"><span></span><span></span></button>
+    </div>
+  </header>
   <main id="main">
     <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-intro"><p>A skill. A second life.</p><span class="availability"><i></i> An Android experiment</span></div>
-      <h1 id="hero-title">GHOST</h1>
-      <div class="apparition" aria-hidden="true"><canvas id="orb"></canvas><div class="orb-core"></div><svg class="spectral-hand" viewBox="0 0 400 480"><defs><filter id="glow"><feGaussianBlur stdDeviation="5"/></filter><linearGradient id="hand-light" x2="0.8" y2="1"><stop stop-color="#fff4e5"/><stop offset="1" stop-color="#aa8bff"/></linearGradient></defs><g class="hand-bones" fill="none" stroke="url(#hand-light)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M157 410 130 321 99 277 61 242 51 216 65 202 86 215 130 250 118 173 102 105 107 80 125 78 140 99 161 185 164 222 164 107 166 52 178 35 193 42 200 64 198 175 201 218 218 109 230 71 246 66 260 80 259 103 239 200 234 238 266 157 282 142 299 149 301 169 274 252 268 302 235 365 234 410"/><path d="M130 250 164 222 201 218 234 238 268 269M130 250 150 302 184 326 234 310 268 269M157 410 184 326 234 410M118 173 145 168M164 150 198 150M217 152 250 163M258 193 285 204"/></g><g fill="#fff0e6"><circle cx="130" cy="250" r="5"/><circle cx="164" cy="222" r="5"/><circle cx="201" cy="218" r="5"/><circle cx="234" cy="238" r="5"/><circle cx="184" cy="326" r="6"/><circle cx="150" cy="302" r="4"/><circle cx="234" cy="310" r="4"/><circle cx="118" cy="173" r="4"/><circle cx="166" cy="107" r="4"/><circle cx="218" cy="109" r="4"/><circle cx="266" cy="157" r="4"/></g></svg><span class="orb-caption">Human movement, remembered.</span></div>
-      <div class="hero-bottom"><p>Copy a human skill.<br>Paste it into your reality.</p><div><a class="button light" href="#experience">Step into the experience <span>↓</span></a><p class="micro">Your phone. Your workspace. A little ghost.</p></div></div>
-      <div class="hero-edge"><span>Built by Team ThreeSix</span><span>Scroll to bring it to life ↓</span><button id="motion-toggle" aria-pressed="false">Pause motion</button></div>
+      <div class="sky"></div>
+      <div class="composition">
+        <div class="wordmark">
+          <h1 id="hero-title" aria-label="Ghost"><span aria-hidden="true">GH</span><span class="letter-o" aria-hidden="true">O</span><span aria-hidden="true">ST</span></h1>
+          <button class="character" data-demo="soldering" aria-label="Open the soldering replay" tabindex="-1">
+            <img src="./assets/filmmaker.webp" width="1254" height="1254" alt="" draggable="false" fetchpriority="high">
+          </button>
+        </div>
+        <div class="hero-copy">
+          <p>Turn hands-on skills into<br>interactive 3D replays.</p>
+          <button class="button" data-demo="soldering"><svg aria-hidden="true"><use href="#play"/></svg>Try a replay</button>
+        </div>
+      </div>
+      <div class="hero-edge">
+        <a href="#replays"><span class="circle"><svg aria-hidden="true"><use href="#down"/></svg></span>Scroll to explore</a>
+        <button id="motion"><span class="circle"><svg aria-hidden="true"><use href="#pause"/></svg></span><span id="motion-label">Pause motion</span></button>
+      </div>
     </section>
-    <section class="intro section" id="experience"><div class="section-label"><span class="spark">✳</span> Knowledge moves with you.</div><h2>Some things are<br>better <span class="soft">shown.</span></h2><div class="intro-copy"><p>Imagine an expert’s hand appearing on your desk. The right movement. In the right place. From your point of view.</p><p>GHOST is being built to turn a hands-on lesson into a transparent guide through your phone. Record it once. Let someone else follow it, one move at a time.</p></div></section>
-    <section class="journey" aria-label="How GHOST works"><div class="journey-sticky"><div class="journey-copy"><p class="step-count">The passing of a skill <span id="step-number">01 / 03</span></p><h2 id="step-title">Make your<br>first move.</h2><p id="step-description">An instructor demonstrates a simple assembly. The phone records the hand’s path and the position of each marked piece.</p><div class="step-controls" aria-label="Choose a lesson stage"><button class="active" data-step="0" aria-pressed="true">01 Record</button><button data-step="1" aria-pressed="false">02 Replay</button><button data-step="2" aria-pressed="false">03 Learn</button></div><p class="concept-label">Interactive illustration of the planned experience</p></div><div class="bench-scene" data-stage="0"><div class="scene-orbit"></div><div class="scene-top"><span id="scene-status"><i></i> Capturing a movement</span><span>GHOST / Lesson 001</span></div><div class="table-plane"><div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div><div class="grid"></div><div class="piece piece-a">A</div><div class="piece piece-b">B</div><div class="piece piece-c">C</div><div class="target"></div><svg class="demo-hand" viewBox="0 0 180 240" fill="none"><path d="M63 220 50 170 20 125 26 110 42 115 62 140 50 62 57 50 68 55 82 120 83 30 93 20 104 30 104 119 121 43 134 40 142 50 127 131 151 82 165 80 171 93 148 158 131 190 128 220Z" stroke="currentColor" stroke-width="3"/><path d="m62 140 20-20 22-1 23 12 21 27-39 25-27-16-20-27 1 80m46-37 19 37" stroke="currentColor" stroke-width="2"/></svg></div><div class="scene-bottom"><span id="scene-detail">Hand path → lesson file</span><span class="scene-check" id="scene-check">● Recording</span></div></div></div></section>
-    <section class="possibilities section"><p class="section-label"><span class="spark">✳</span> Less translating. More making.</p><div class="benefits"><article><span class="benefit-icon">⌖</span><h3>Your side of the table.</h3><p>The proposed guide aligns with a printed mat, so the lesson makes sense from where you stand.</p></article><article><span class="benefit-icon">◷</span><h3>Your kind of pace.</h3><p>Pause a movement. Try it again. Take the time you need before moving to the next step.</p></article><article><span class="benefit-icon">⤴</span><h3>A nudge into place.</h3><p>Marker-based checks are designed to spot the wrong position or rotation and show a correction.</p></article></div></section>
-    <section class="reality section" aria-labelledby="reality-title">
-      <div class="reality-heading"><p class="section-label">The lesson belongs here.</p><h2 id="reality-title">On your desk.<br>In your world.</h2><p>A video stays on a screen. We’re building a guide that lines up with the thing in front of you.</p></div>
-      <div class="reality-demo"><div class="comparison" style="--reveal:55%">
-        <div class="desk-surface"><div class="desk-mat"><span class="mat-title">A small bridge. A new beginning.</span><div class="physical-part support-one"></div><div class="physical-part support-two"></div><div class="physical-part crossbar"></div><div class="mat-marker m-one"></div><div class="mat-marker m-two"></div><div class="mat-marker m-three"></div><div class="mat-marker m-four"></div></div><span class="desk-caption">Your workspace</span></div>
-        <div class="ghost-reveal"><div class="ghost-target"></div><svg class="reality-hand" viewBox="0 0 180 240" aria-hidden="true"><path d="M63 220 50 170 20 125 26 110 42 115 62 140 50 62 57 50 68 55 82 120 83 30 93 20 104 30 104 119 121 43 134 40 142 50 127 131 151 82 165 80 171 93 148 158 131 190 128 220Z"/><path d="m62 140 20-20 22-1 23 12 21 27-39 25-27-16-20-27 1 80m46-37 19 37"/></svg><span class="guidance-bubble">↻ Turn piece A to match</span><span class="overlay-caption">With your ghost</span></div>
-        <div class="reveal-line" aria-hidden="true"><span>↔</span></div>
-      </div><div class="reveal-control"><label for="ghost-reveal">Reveal your ghost</label><input id="ghost-reveal" type="range" min="0" max="100" value="55" aria-valuetext="55 percent of the ghost guide visible"><output for="ghost-reveal" id="reveal-value">55%</output></div><p class="comparison-note">Move the slider to explore the concept. Illustrated interface, not live camera footage.</p></div>
+
+    <section class="wrap gallery" id="replays" aria-labelledby="replay-title">
+      <div class="section-head">
+        <h2 id="replay-title">Pick a replay.</h2>
+        <p>Pause the action, drag to change your angle and zoom in for a closer look.</p>
+      </div>
+      <div class="clips" id="film">
+        <button class="clip" data-demo="soldering">
+          <span class="still"><img src="./demos/soldering.jpg" loading="lazy" width="960" height="600" alt=""><span class="circle"><svg aria-hidden="true"><use href="#play"/></svg></span></span>
+          <span>Soldering a speaker</span>
+        </button>
+        <button class="clip" data-demo="packing">
+          <span class="still"><img src="./demos/packing.jpg" loading="lazy" width="960" height="600" alt=""><span class="circle"><svg aria-hidden="true"><use href="#play"/></svg></span></span>
+          <span>Packing earphones</span>
+        </button>
+        <button class="clip" data-demo="kitchen">
+          <span class="still"><img src="./demos/kitchen.jpg" loading="lazy" width="960" height="600" alt=""><span class="circle"><svg aria-hidden="true"><use href="#play"/></svg></span></span>
+          <span>Slicing an onion</span>
+        </button>
+      </div>
+      <p class="credit">Stereo footage adapted from <a href="https://huggingface.co/datasets/humyn-labs/APAC-Egocentric-Stereo-Labeled">Humyn Labs</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
     </section>
-    <section class="film section" id="film"><div class="film-heading"><h2>See the<br>other side.</h2><p>One skill. Two workbenches.<br>A 48-second look at the idea.</p></div><button class="film-poster" id="play-film" aria-label="Play the GHOST concept film"><img src="./assets/concept-poster.png" alt="Concept of a ghost hand guiding a marked assembly on a workbench" loading="lazy"><span class="play-icon">▶</span><span class="film-tag">Play concept film <span>00:48</span></span></button><p class="film-note">Concept animation. This film illustrates the intended experience.</p></section>
-    <section class="get-ghost section" id="get-ghost"><div class="small-orb" aria-hidden="true"></div><p class="section-label">For the things you learn by doing.</p><h2>Give your skills<br>a second life.</h2><p class="download-copy">GHOST is taking its first steps on Android.<br>Explore the early build. Help shape what comes next.</p><a class="button light" href="https://github.com/apranav1711-byte/GHOST" target="_blank" rel="noopener">Explore GHOST on GitHub <span>↗</span></a><p class="release-note"><i></i> In development · Public app download coming later</p><a class="text-link" href="https://github.com/apranav1711-byte/GHOST/blob/main/submission/GHOST-One-Page.pdf" target="_blank" rel="noopener">Read the one-page idea ↗</a></section>
-    <section class="faq section" aria-labelledby="faq-title"><h2 id="faq-title">A few things<br>to know.</h2><div><details><summary>Can I download GHOST today?<span>+</span></summary><p>A public app release is not ready yet. Our GitHub contains the Android alignment lab, source code and build instructions. Recording a hand and transferring a complete lesson are still in development.</p></details><details><summary>Do I need a headset?<span>+</span></summary><p>No. The planned experience uses Android phones, a printed reference mat and marked parts. The first prototype focuses on flat tabletop assembly.</p></details><details><summary>Does it work with every skill?<span>+</span></summary><p>We’re starting with a small, repeatable assembly of three pieces. Unrestricted 3D movement and complex skills are future research, rather than capabilities of the current build.</p></details><details><summary>What happens to the recording?<span>+</span></summary><p>The proposed lesson stores hand movement and part positions. Replay is designed to work offline after transfer. We are still implementing and validating that flow.</p></details></div></section>
+
+    <section class="wrap" id="experience" aria-labelledby="how-title">
+      <div class="lesson">
+        <div class="guide">
+          <h2 id="how-title">How it works</h2>
+          <ol>
+            <li><h3>Film from two angles</h3><p>Fix one phone above your workbench and one to the side. Record the same task on both.</p></li>
+            <li><h3>Build the replay</h3><p>Open both clips in Ghost Studio on your laptop. Studio lines up the frames and estimates depth where the views overlap.</p></li>
+            <li><h3>Share a closer look</h3><p>Send the exported file to a learner. They can open it offline and inspect each move from their own angle.</p></li>
+          </ol>
+          <a class="text-link" href="https://github.com/apranav1711-byte/GHOST/blob/main/CAPTURE.md" target="_blank" rel="noopener">Read the capture guide <svg aria-hidden="true"><use href="#out"/></svg></a>
+        </div>
+        <div class="setup"><img src="./assets/setup.webp" loading="lazy" alt="Two mounted phones filming a camera assembly from different sides of a workbench" width="1536" height="1024"></div>
+      </div>
+    </section>
+
+    <section class="wrap questions" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">FAQ</h2>
+      <div>
+        <details><summary>What do I need to record a skill?</summary><p>Start with two phones, stable mounts and a laptop running Ghost Studio. The capture guide includes printable targets for calibration and a timing card to sync your clips.</p></details>
+        <details><summary>How far can I rotate the view?</summary><p>The clearest views are between the two cameras. At wider angles, fingers and tools can stretch or leave gaps. Switch to Camera A or B to check a detail against the recording.</p></details>
+        <details><summary>Do I need a headset or an app?</summary><p>You can open the replay in a browser. For the full player, use Chrome or Edge on a laptop. The Android prototype currently checks placement on a printed mat.</p></details>
+        <details><summary>Where do my videos go?</summary><p>Studio processes your clips locally on your laptop. The replay contains images from both cameras, so anyone you share the file with can see both views.</p></details>
+      </div>
+    </section>
+
+    <section class="get" id="get-ghost" aria-labelledby="get-title">
+      <h2 id="get-title">Make your own replay.</h2>
+      <p>Ghost Studio is available as a developer preview. Download the source and follow the setup guide on your laptop.</p>
+      <div class="get-links">
+        <a class="button" href="https://github.com/apranav1711-byte/GHOST/archive/refs/heads/main.zip">Download source <svg aria-hidden="true"><use href="#down"/></svg></a>
+        <a class="button secondary" target="_blank" rel="noopener" href="https://github.com/apranav1711-byte/GHOST/tree/main/processor#run-locally">Setup guide <svg aria-hidden="true"><use href="#out"/></svg></a>
+      </div>
+    </section>
   </main>
-  <footer><a class="brand" href="#"><img src="./assets/ghost.svg" alt="" width="26" height="30">ghost</a><p>A human skill. A little more human reach.</p><a href="https://github.com/apranav1711-byte/GHOST" target="_blank" rel="noopener">Team ThreeSix ↗</a><span>© 2026 GHOST</span></footer>
-  <dialog id="film-dialog" aria-label="GHOST concept film"><button id="close-film" aria-label="Close film">Close ×</button><video controls playsinline preload="none" poster="./assets/concept-poster.png"><source src="./assets/ghost-concept.mp4" type="video/mp4"></video><p>GHOST — Concept animation</p></dialog>
+  <footer class="wrap">
+    <a class="brand" href="#main"><img src="./assets/ghost.svg" width="32" height="32" alt="">ghost</a>
+    <span>Made by Team ThreeSix</span>
+    <a class="text-link" href="https://github.com/apranav1711-byte/GHOST" target="_blank" rel="noopener">GitHub<svg aria-hidden="true"><use href="#out"/></svg></a>
+  </footer>
+  <dialog aria-labelledby="demo-title" id="player">
+    <div class="player-body">
+      <div class="player-heading"><h2 id="demo-title">Replay</h2><button id="close" class="circle" aria-label="Close replay"><svg aria-hidden="true"><use href="#close-icon"/></svg></button></div>
+      <div class="frame">
+        <p role="status" id="status">Loading replay…</p>
+        <iframe title="Interactive 3D replay" allowfullscreen hidden></iframe>
+      </div>
+    </div>
+  </dialog>
 </body>
 </html>

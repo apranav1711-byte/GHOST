@@ -22,7 +22,8 @@ def regularize_depth(inv):
         gradient = cv2.morphologyEx(surface, cv2.MORPH_GRADIENT, np.ones((3,3),np.uint8))
         alpha = np.clip((gradient-.004)/.009,0,1)
         surface += alpha*(cv2.GaussianBlur(surface,(0,0),3)-surface)
-    return surface
+    detail = cv2.bilateralFilter(inv.astype(np.float32), 7, .018, 2.5)
+    return surface + np.clip(detail-surface, -.008, .008)
 
 
 class Fusion:
@@ -37,6 +38,7 @@ class Fusion:
         self.fits = [None] * len(cameras)
         self.mat = None
         self.history = {}
+        self.previous_gray = {}
         self.extractor = cv2.SIFT_create(1200, contrastThreshold=.025)
         for cam in cameras:
             rotation = first.R @ cam.R.T
@@ -75,7 +77,7 @@ class Fusion:
                     anchors[eye].extend(np.column_stack((pixels[good],1/projection[good,2])))
         return anchors
 
-    def depth(self, i, prior, samples):
+    def depth(self, i, prior, samples, gray=None):
         # Fit relative inverse depth to triangulated points with outlier rejection.
         mask = np.zeros(prior.shape,np.uint8)
         fit = self.fits[i]
@@ -109,16 +111,29 @@ class Fusion:
             inv = 1+.12*(prior-np.median(prior))/max(float(np.std(prior)),.01)
         else:
             inv = fit[0]*prior+fit[1]
-        code = np.rint(np.clip(self.stabilize(i,inv),.3,3.8)*4096).astype(np.uint16)
+        code = np.rint(np.clip(self.stabilize(i,inv,gray),.3,3.8)*4096).astype(np.uint16)
         return np.dstack((mask,code>>8,code&255)).astype(np.uint8)
 
-    def stabilize(self, i, inv):
-        surface = regularize_depth(inv.astype(np.float32))
-        if i in self.history:
-            delta = self.history[i]-surface
-            # Reject large changes at moving fingers and newly visible regions.
-            surface += .68*delta*np.exp(-np.square(delta/.02))
-        self.history[i] = surface
+    def stabilize(self, i, inv, gray=None):
+        surface = regularize_depth(inv)
+        if gray is not None and i in self.previous_gray:
+            previous = self.previous_gray[i]
+            # Backward flow samples the previous surface at the current pixel.
+            flow = cv2.calcOpticalFlowFarneback(gray, previous, None,
+                                              .5, 3, 19, 3, 5, 1.2, 0)
+            y, x = np.indices(surface.shape, dtype=np.float32)
+            map_x, map_y = x + flow[:, :, 0], y + flow[:, :, 1]
+            warped = cv2.remap(self.history[i], map_x, map_y, cv2.INTER_LINEAR)
+            appearance = cv2.remap(previous, map_x, map_y, cv2.INTER_LINEAR)
+            valid = ((map_x >= 0) & (map_x < surface.shape[1]-1) &
+                     (map_y >= 0) & (map_y < surface.shape[0]-1))
+            delta = warped - surface
+            photo = (appearance.astype(np.float32)-gray.astype(np.float32))/12.
+            weight = .55 * np.exp(-np.square(delta/.018)-np.square(photo)) * valid
+            surface += weight * delta
+        self.history[i] = surface.copy()
+        if gray is not None:
+            self.previous_gray[i] = gray.copy()
         return surface
 
     def frame(self, images, priors, ms):
@@ -126,7 +141,9 @@ class Fusion:
         anchors = self.features(images) if refresh else [[] for _ in images]
         if refresh:
             self.next_fit = ms + 200
-        layers = [self.depth(i,prior,anchors[i]) for i,prior in enumerate(priors)]
+        grays = [cv2.resize(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY), self.grid,
+                            interpolation=cv2.INTER_AREA) for image in images]
+        layers = [self.depth(i,prior,anchors[i],grays[i]) for i,prior in enumerate(priors)]
         return dict(ms=ms,src=[jpg(im,88) for im in images],depth=encode(np.hstack(layers),".png"),
                     matches=int(sum(np.count_nonzero(layer[:,:,0]) for layer in layers)),coverage=0)
 

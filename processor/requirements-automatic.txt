@@ -1,0 +1,4 @@
+# Install into the same Python environment that runs lesson_server.py.
+# Existing processor requirements and the local DirectML depth model are also needed.
+pycolmap==4.2.1
+scipy>=1.15,<2

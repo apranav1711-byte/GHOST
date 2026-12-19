@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<base href="/app/">
+<title>Ghost — Learn from every angle</title>
+<link rel="icon" href="../assets/ghost.svg">
+<link rel="stylesheet" href="app.css"><script defer src="app.js"></script>
+</head>
+<body>
+<header><a class="brand" href="#learn"><img src="../assets/ghost.svg" alt="" width="30">ghost</a><button id="connection" aria-label="Connect to laptop"><span class="dot"></span><span id="connection-label">Connect laptop</span></button></header>
+<main id="content" tabindex="-1"></main>
+<nav class="bottom" aria-label="App navigation"><a href="#learn" data-nav="learn"><span aria-hidden="true">◉</span>Learn</a><a href="#saved" data-nav="saved"><span aria-hidden="true">◇</span>Saved</a><a href="#studio" data-nav="studio"><span aria-hidden="true">▣</span>Professional</a></nav>
+<div id="toast" role="status"></div>
+<dialog id="settings"><form id="connect-form"><div class="dialog-head"><h2>Your laptop, connected.</h2><button type="button" data-close="settings" aria-label="Close">×</button></div><p>Join the same Wi-Fi as the laptop running Ghost. Enter the address shown in its terminal.</p><label>Laptop address<input id="server" type="url" required placeholder="http://192.168.1.12:8188" autocapitalize="off" spellcheck="false"></label><p class="note">Use this on your trusted local Wi-Fi. The submission server uses HTTP.</p><p id="connect-error" class="error"></p><button class="primary" type="submit">Connect to laptop</button><button type="button" class="text-button" id="disconnect">Use offline examples</button></form></dialog>
+<dialog id="player"><div class="dialog-head"><h2 id="player-title">3D replay</h2><button data-close="player" aria-label="Close replay">×</button></div><iframe title="Interactive 3D lesson" allowfullscreen></iframe></dialog>
+<dialog id="profile"><form id="profile-form"><div class="dialog-head"><h2>Meet your learners.</h2><button type="button" data-close="profile" aria-label="Close">×</button></div><p>Create your professional profile on this laptop. Your app keeps the key to your lessons on this device.</p><label>Your name<input name="name" required minlength="2" maxlength="60" autocomplete="name" placeholder="How learners know you"></label><p id="profile-error" class="error"></p><button class="primary">Create profile</button></form></dialog>
+<dialog id="share"><div class="dialog-head"><h2>Your lesson is ready.</h2><button data-close="share" aria-label="Close">×</button></div><p>Paste this link into your YouTube description. Learners on this Wi-Fi can open it in Ghost.</p><label>Lesson link<input id="share-url" readonly></label><button class="primary" id="copy-share">Copy description link</button><button class="text-button" id="native-share">Share link</button><a id="test-share" class="text-button" target="_blank" rel="noopener">Open lesson link</a></dialog>
+</body></html>

@@ -1,24 +1,13 @@
-# GHOST landing page
+# Ghost landing page
 
-A responsive, dependency-free landing page. Original SVG hand artwork and a Canvas particle orb, a scroll-driven assembly illustration, accessible concept-film dialog, development CTA and FAQ.
-
-## Run locally
-
-From the repository root:
+Run this command at the repository root and open [the local site](http://127.0.0.1:4173/).
 
 ```powershell
-python -m http.server 4173 --directory website
+python -m http.server 4173 --bind 127.0.0.1 --directory website
 ```
 
-Open http://localhost:4173. No build step or package installation is needed. Deploy the contents of `website/` to any static host; all asset paths are relative.
+The static site uses local images and fonts. The **Get Ghost** links point to the public source archive and the laptop setup guide. The hero respects reduced motion and includes a pause control.
 
-## Content and motion
+The three standalone players in `demos/` load on demand. Each uses cropped and reconstructed stereo footage from [Humyn Labs](https://huggingface.co/datasets/humyn-labs/APAC-Egocentric-Stereo-Labeled) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The short examples open at half speed. Drag to orbit or use the camera buttons to inspect the recorded images. Escape closes the dialog.
 
-- The CTA links to the public project. Replace it with a verified release URL when a public Android app is available.
-- The film and interactive lesson are explicitly identified as concept illustrations.
-- No analytics, cookies, signup backend or external font requests.
-- System reduced-motion preferences disable continuous motion and sticky scrolling. Visitors can also pause the hero orb.
-- Mobile uses three direct stage selectors instead of a long pinned section.
-- The film opens only when requested and stops on close, including Escape.
-
-Visual direction and palette: [DESIGN.md](DESIGN.md).
+The [design notes](DESIGN.md) describe the typography, artwork and references.
