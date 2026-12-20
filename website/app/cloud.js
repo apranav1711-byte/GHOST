@@ -6,7 +6,7 @@ function sendJob(id,action,body={}){
 async function cloudViewer(item){
  const frame=$('#player iframe');
  frame.removeAttribute('srcdoc');
- frame.src='about:blank';
+ frame.removeAttribute('src');
  $('#player-title').textContent='Loading replay…';
  try{
   const parts=[];

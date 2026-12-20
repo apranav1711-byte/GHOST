@@ -2,7 +2,7 @@
 
 **Team ThreeSix · Productivity · Round 2**
 
-[Live site](https://ghost-threesix.vercel.app/) · [Interactive lesson](https://ghost-threesix.vercel.app/lesson/5b7daec21ec18332) · [Android preview](https://ghost-threesix.vercel.app/Ghost.apk) · [Walkthrough](https://ghost-threesix.vercel.app/walkthrough.mp4) · [Demo script](docs/ROUND2_DEMO.md)
+[Lesson uploaded and published on Android](https://ghost-threesix.vercel.app/lesson/79caa1c7d3d437a6) · [Live site](https://ghost-threesix.vercel.app/) · [Interactive lesson](https://ghost-threesix.vercel.app/lesson/5b7daec21ec18332) · [Android preview](https://ghost-threesix.vercel.app/Ghost.apk) · [Walkthrough](https://ghost-threesix.vercel.app/walkthrough.mp4) · [Demo script](docs/ROUND2_DEMO.md)
 
 Ghost adds an interactive lesson link to a YouTube tutorial. Open the public lesson without signing in. Select **Open 3D replay**, slow playback to ¼×, pause and drag. Use **Cameras** to check the original stereo recordings.
 

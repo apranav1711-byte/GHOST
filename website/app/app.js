@@ -62,13 +62,13 @@ function formData(values) {
 }
 function connectionState(ok) {
  $('#connection').classList.toggle('connected', ok);
- $('#connection-label').textContent = online()?(ok?'Online':'Connecting…'):ok ? 'Laptop connected' : server ? 'Check connection' : 'Connect laptop';
+ $('#connection-label').textContent = online()?(ok?'Online':'Check connection'):ok ? 'Laptop connected' : server ? 'Check connection' : 'Connect laptop';
 }
 function openSettings() {$('#server').value=server;$('#connect-error').textContent='';$('#settings').showModal();}
 $('#connection').onclick=openSettings;
 $('#connect-form').onsubmit=async event=>{
  event.preventDefault();
- const button=event.submitter;
+ const button=event.submitter||event.target.querySelector('[type=submit]');
  button.disabled=true;
  const before=server;
  try{
@@ -156,6 +156,7 @@ window.addEventListener('message',event=>{
  if(event.source===$('#player iframe').contentWindow&&event.data==='ghost-close-demo')$('#player').close();
 });
 function share(item) {
+ $('#share p').textContent=online()||item.sample?'Paste this link into your YouTube description. Anyone with the link can open it in Ghost or a browser.':'Share this lesson with learners on the same Wi-Fi.';
  activeLesson=item;$('#share-url').value=shareURL(item);$('#test-share').href=shareURL(item);$('#share').showModal();
 }
 async function copy(text) {
@@ -211,7 +212,7 @@ async function lesson(id,version) {
   }catch(error){toast(error.message);event.target.disabled=false;}
  });
  if(draft){
-  $('#job-status').innerHTML='<div class="status-panel"><strong>'+escape({draft:'Add your replay',uploading:'Uploading clips',queued:'Waiting for the laptop',processing:'Building your 3D replay',failed:'Processing needs attention',ready:'Ready to publish'}[item.status]||item.status)+'</strong><p>'+escape(item.error||item.stage||'Processing runs on the laptop. You can leave this screen and return later.')+'</p>'+
+  $('#job-status').innerHTML='<div class="status-panel"><strong>'+escape({draft:'Add your replay',uploading:'Uploading clips',queued:'Waiting for the laptop',processing:'Building your 3D replay',failed:'Processing needs attention',ready:'Ready to publish'}[item.status]||item.status)+'</strong><p>'+escape(item.error||item.stage||(online()?(item.status==='ready'?'Preview your lesson before sharing it.':item.status==='draft'?'Choose a recording to start.':'Keep the creator tab open while Ghost builds your preview.'):'Processing runs on the laptop. You can leave this screen and return later.'))+'</p>'+
   (['queued','processing','uploading'].includes(item.status)?'<div class="progress"><span></span></div>':'')+
   (['draft','failed'].includes(item.status)||(online()&&item.status==='processing')?'<a href="#upload/'+id+'" class="primary" style="margin-top:15px">Add recording</a>':'')+'</div>';
   if(['processing','queued','uploading'].includes(item.status))poll=setTimeout(()=>render(),4000);
@@ -373,7 +374,8 @@ window.receiveLesson=async({id,server:incoming})=>{
  if(!/^[a-zA-Z0-9-]{1,64}$/.test(id)){toast('Invalid lesson link.');return;}
  try{
   if(incoming&&!id.startsWith('demo-')){if(validServer(incoming)!==publicOrigin&&validServer(incoming)!==server)throw Error('Connect to this server in Settings first.');server=validServer(incoming);localStorage.setItem('ghost-server',server);}
-  connectionState(false);
+  document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
+  if(server)api('/api/health').then(()=>connectionState(true)).catch(()=>connectionState(false));
   if(location.hash==='#lesson/'+id)await render();else location.hash='lesson/'+id;
  }catch(error){toast(error.message);}
 };
