@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "sha256_cert_fingerprints": [
+        "79:2B:0D:F2:08:D6:04:BD:E8:8D:94:B5:CC:76:BC:1F:60:AB:F2:46:A4:71:B9:62:F0:8B:6E:DF:32:8A:ED:8B"
+      ],
+      "namespace": "android_app",
+      "package_name": "com.threesix.ghost"
+    }
+  }
+]

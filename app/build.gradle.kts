@@ -2,6 +2,14 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+val syncGhostWeb by tasks.registering(Sync::class) {
+    from("../website") {
+        include("app/**", "assets/**", "demos/**")
+        exclude("assets/*.mp4")
+    }
+    into(layout.buildDirectory.dir("generated/ghostWeb"))
+}
+tasks.named("preBuild") { dependsOn(syncGhostWeb) }
 android {
     namespace = "com.threesix.ghost"
     compileSdk = 36
@@ -9,18 +17,16 @@ android {
         applicationId = "com.threesix.ghost"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.4-multiple-uploads"
+        versionCode = 6
+        versionName = "0.5-online"
+        if (project.hasProperty("submissionArm64")) ndk { abiFilters += "arm64-v8a" }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    sourceSets["main"].assets.apply {
-        srcDir("../website")
-        include("app/**", "assets/**", "demos/**")
-    }
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/ghostWeb"))
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 dependencies {

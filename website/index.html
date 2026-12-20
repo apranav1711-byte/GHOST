@@ -27,10 +27,10 @@
     <nav id="navigation" aria-label="Main navigation">
       <a href="#replays">Replays</a>
       <a href="#experience">How it works</a>
-      <a href="#faq">FAQ</a>
+      <a href="/lesson/5b7daec21ec18332">Sample lesson</a>
     </nav>
     <div class="actions">
-      <a class="button" href="#get-ghost">Get Ghost <svg aria-hidden="true"><use href="#out"/></svg></a>
+      <a class="button" href="/app/">Open Ghost <svg aria-hidden="true"><use href="#out"/></svg></a>
       <button id="menu" aria-label="Menu" aria-controls="navigation" aria-expanded="false"><span></span><span></span></button>
     </div>
   </header>
@@ -83,8 +83,8 @@
           <h2 id="how-title">How it works</h2>
           <ol>
             <li><h3>Film from two angles</h3><p>Fix one phone above your workbench and one to the side. Record the same task on both.</p></li>
-            <li><h3>Build the replay</h3><p>Open both clips in Ghost Studio on your laptop. Studio lines up the frames and estimates depth where the views overlap.</p></li>
-            <li><h3>Share a closer look</h3><p>Send the exported file to a learner. They can open it offline and inspect each move from their own angle.</p></li>
+            <li><h3>Build the replay</h3><p>Choose up to three clips in Creator studio. Your browser estimates depth for each angle and builds a short replay.</p></li>
+            <li><h3>Share a closer look</h3><p>Preview, publish and paste the lesson link into your YouTube description. Learners can open it on the web or in Ghost.</p></li>
           </ol>
           <a class="text-link" href="https://github.com/apranav1711-byte/GHOST/blob/main/CAPTURE.md" target="_blank" rel="noopener">Read the capture guide <svg aria-hidden="true"><use href="#out"/></svg></a>
         </div>
@@ -95,19 +95,19 @@
     <section class="wrap questions" id="faq" aria-labelledby="faq-title">
       <h2 id="faq-title">FAQ</h2>
       <div>
-        <details><summary>What do I need to record a skill?</summary><p>Start with two phones, stable mounts and a laptop running Ghost Studio. The capture guide includes printable targets for calibration and a timing card to sync your clips.</p></details>
+        <details><summary>What do I need to record?</summary><p>Use one to three stable cameras. Frame the hands closely and start each clip at the same moment. Online creation requires an invite.</p></details>
         <details><summary>How far can I rotate the view?</summary><p>The clearest views are between the two cameras. At wider angles, fingers and tools can stretch or leave gaps. Switch to Camera A or B to check a detail against the recording.</p></details>
-        <details><summary>Do I need a headset or an app?</summary><p>You can open the replay in a browser. For the full player, use Chrome or Edge on a laptop. The Android prototype currently checks placement on a printed mat.</p></details>
-        <details><summary>Where do my videos go?</summary><p>Studio processes your clips locally on your laptop. The replay contains images from both cameras, so anyone you share the file with can see both views.</p></details>
+        <details><summary>Do I need a headset or an app?</summary><p>You can open the replay in a browser. For the full player, use Chrome or Edge on a laptop. The Android preview also includes offline examples.</p></details>
+        <details><summary>Where do my videos go?</summary><p>Your device processes your recordings. Ghost stores silent replay frames and estimated depth on Vercel. Published lessons are public. Only use footage you can share.</p></details>
       </div>
     </section>
 
     <section class="get" id="get-ghost" aria-labelledby="get-title">
       <h2 id="get-title">Make your own replay.</h2>
-      <p>Ghost Studio is available as a developer preview. Download the source and follow the setup guide on your laptop.</p>
+      <p>Explore a lesson instantly in your browser or install the Android preview. Creators can build and publish from Ghost Studio.</p>
       <div class="get-links">
-        <a class="button" href="https://github.com/apranav1711-byte/GHOST/archive/refs/heads/main.zip">Download source <svg aria-hidden="true"><use href="#down"/></svg></a>
-        <a class="button secondary" target="_blank" rel="noopener" href="https://github.com/apranav1711-byte/GHOST/tree/main/processor#run-locally">Setup guide <svg aria-hidden="true"><use href="#out"/></svg></a>
+        <a class="button" href="/Ghost.apk" download>Download Android APK <svg aria-hidden="true"><use href="#down"/></svg></a>
+        <a class="button secondary" target="_blank" rel="noopener" href="/app/#studio">Creator studio <svg aria-hidden="true"><use href="#out"/></svg></a>
       </div>
     </section>
   </main>

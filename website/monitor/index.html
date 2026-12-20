@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ghost · Operations</title>
+<link rel="stylesheet" href="/app/app.css"><style>
+.job{display:grid;grid-template-columns:1fr 2fr 1fr;gap:15px;align-items:center;border-bottom:1px solid #dedfd8;padding:20px 0;overflow-wrap:anywhere}
+.job small{display:block;color:#555b56;margin-top:5px}
+.tools{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:18px 0}
+#list{margin-top:18px}#state{margin:18px 0}.failed{color:#972c16}
+@media(max-width:680px){.job{grid-template-columns:1fr}.job small{margin:0}}
+</style>
+<header><a class="brand" href="/"><img src="/assets/ghost.svg" width="30" alt="">ghost</a><a href="/app/#studio">Creator studio ↗</a></header>
+<main><h1>Operations</h1><p id="state" role="status">Sign in to check processing jobs, published lessons and errors.</p>
+<form id="auth" class="form-panel"><label>Operator key<input required type="password" autocomplete="off" id="key"></label><button class="primary">View dashboard</button></form>
+<section id="dashboard" hidden><div class="summary" id="totals"></div><div class="tools"><button id="reload" class="primary">Refresh</button><button id="failed" class="secondary">Errors only</button><button id="exit" class="secondary">Sign out</button></div>
+<h2>Latest activity</h2><div id="list"></div></section></main>
+<script>
+const $=id=>document.getElementById(id);
+let token='',rows=[],only=false,timer;
+function add(parent,tag,text){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
+function show(){
+ $('totals').replaceChildren();$('list').replaceChildren();
+ for(const [key,label] of [['all','All jobs'],['processing','Building'],['ready','Ready'],['published','Published'],['failed','Failed']]){
+  add(add($('totals'),'div',label),'strong',rows.filter(r=>key==='all'||r.status===key).length)
+ }
+ for(const r of rows.filter(r=>!only||r.status==='failed')){
+  const job=add($('list'),'article','');job.className='job';
+  const title=add(job,'strong',r.title);add(title,'small',r.author);
+  const stage=add(job,'div',r.status);stage.className=r.status;add(stage,'small',r.error||r.stage||r.id);
+  add(job,'small',new Date(r.updated).toLocaleString());
+  if(r.status==='published')add(title,'a','Open ↗').href='/lesson/'+r.id
+ }
+ if(!$('list').childElementCount)add($('list'),'p',only?'No failed jobs.':'No jobs yet.')
+}
+async function refresh(){
+ clearTimeout(timer);const session=token;
+ try{
+  const r=await fetch('/api/ghost?route=monitor',{headers:{Authorization:'Bearer '+token}});
+  if(!r.ok)throw Error(r.status===403?'Check your operator key.':'Storage check failed. Retry in a moment.');
+  const data=await r.json();if(token!==session)return;rows=data;
+  $('auth').hidden=true;$('dashboard').hidden=false;show();
+  $('state').textContent='API and private storage online · Checked '+new Date().toLocaleTimeString()+' · Refreshes every minute';
+  timer=setTimeout(refresh,60000)
+ }catch(e){$('state').textContent=e.message}
+}
+$('auth').onsubmit=e=>{e.preventDefault();token=$('key').value.trim();$('key').value='';refresh()};
+$('exit').onclick=()=>location.reload();$('reload').onclick=refresh;
+$('failed').onclick=()=>{only=!only;$('failed').textContent=only?'All jobs':'Errors only';show()};
+</script></html>

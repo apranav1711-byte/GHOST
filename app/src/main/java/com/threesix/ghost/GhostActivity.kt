@@ -155,10 +155,12 @@ class GhostActivity : ComponentActivity() {
     }
 
     private fun openLesson(uri: Uri) {
-        if (uri.scheme != "ghost" || uri.host != "lesson") return
-        val id = uri.pathSegments.firstOrNull() ?: return
+        val web = uri.scheme == "https" && uri.host == "ghost-threesix.vercel.app" &&
+            uri.pathSegments.size == 2 && uri.pathSegments.first() == "lesson"
+        if (!web && (uri.scheme != "ghost" || uri.host != "lesson")) return
+        val id = uri.pathSegments.lastOrNull() ?: return
         if (!Regex("[a-zA-Z0-9-]{1,64}").matches(id)) return
-        val payload = JSONObject().put("id", id).put("server", uri.getQueryParameter("server") ?: "").toString()
+        val payload = JSONObject().put("id", id).put("server", if (web) "https://ghost-threesix.vercel.app" else uri.getQueryParameter("server") ?: "").toString()
         pendingLesson = payload
         if (browser.progress == 100) {
             browser.evaluateJavascript("window.receiveLesson && window.receiveLesson($payload)", null)

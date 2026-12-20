@@ -144,6 +144,11 @@ class Fusion:
         grays = [cv2.resize(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY), self.grid,
                             interpolation=cv2.INTER_AREA) for image in images]
         layers = [self.depth(i,prior,anchors[i],grays[i]) for i,prior in enumerate(priors)]
+        if len(layers)>=3:
+            from consensus import DepthConsensus
+            if not hasattr(self, "consensus"):
+                self.consensus = DepthConsensus(self.views, self.grid)
+            layers = self.consensus.refine(layers)
         return dict(ms=ms,src=[jpg(im,88) for im in images],depth=encode(np.hstack(layers),".png"),
                     matches=int(sum(np.count_nonzero(layer[:,:,0]) for layer in layers)),coverage=0)
 

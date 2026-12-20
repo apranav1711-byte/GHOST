@@ -20,3 +20,4 @@ submission/Submit.txt
 docs/07-competition.md
 docs/round-1-pitch.txt
 __pycache__/
+.vercel

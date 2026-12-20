@@ -2,11 +2,15 @@
 
 **Team ThreeSix · Productivity · Round 2**
 
-GHOST Stereo Studio turns synchronized recordings of a hands-on task into an offline, interactive replay. A learner can pause at the moment a wire touches the board, orbit within the recorded camera angles, zoom in and inspect the original views at the same instant.
+[Live site](https://ghost-threesix.vercel.app/) · [Interactive lesson](https://ghost-threesix.vercel.app/lesson/5b7daec21ec18332) · [Android preview](https://ghost-threesix.vercel.app/Ghost.apk) · [Walkthrough](https://ghost-threesix.vercel.app/walkthrough.mp4) · [Demo script](docs/ROUND2_DEMO.md)
 
-### Android submission app
+Ghost adds an interactive lesson link to a YouTube tutorial. Open the public lesson without signing in. Select **Open 3D replay**, slow playback to ¼×, pause and drag. Use **Cameras** to check the original stereo recordings.
 
-The learner and professional app uses the existing Ghost UI with a laptop-hosted Wi-Fi library. Professionals publish a replay and share its link in their YouTube description. Learners open the matching lesson, inspect it in 3D and save it. See [setup and demo instructions](SUBMISSION_APP.md). Build output: `output/GHOST-Submission.apk`.
+### Online submission
+
+[Creator studio](https://ghost-threesix.vercel.app/app/#studio) supports short, silent previews from one to three recordings. Depth Anything V2 Small estimates depth independently per camera in the browser. The [uploaded example](https://ghost-threesix.vercel.app/lesson/9979a4da91b648f4) uses one view. The operator dashboard requires a separate private key. See [deployment notes](website/README.md).
+
+The Android preview is an ARM64 debug build. Build with `gradlew.bat -PsubmissionArm64 assembleDebug`. The signed preview and walkthrough are under `website/`. The [local Wi-Fi setup](SUBMISSION_APP.md) is optional. The local calibrated processor uses separate multi-camera reconstruction tools.
 
 ### Try Stereo Studio
 

@@ -29,11 +29,50 @@ main:fullscreen #stage canvas{height:calc(100dvh - 190px);max-height:none}
 main:fullscreen header{margin-bottom:6px}
 main:fullscreen .transport{margin:6px 0}
 @media(max-width:660px){main:fullscreen #stage canvas{height:calc(100dvh - 260px)}}
+@font-face{font-family:DM;src:url('/assets/dmsans.woff2');font-weight:400 900;font-display:swap}
+body,main:fullscreen{background:#f7f6f1;color:#181918;font:500 14px/1.45 DM,Arial,sans-serif}
+main{width:min(1220px,94%);padding-top:20px}
+header b{display:flex;gap:9px;align-items:center;font-size:29px;letter-spacing:-1.8px}
+header svg{width:29px;height:29px}
+small{margin-left:7px;letter-spacing:-.3px;font-size:15px;font-weight:500}
+small,footer,.note,#pose,#confidence,#time{color:#505452}
+button,select{background:#fffef9;color:#181918;border:1px solid #deded7;padding:9px 16px;font-weight:550}
+button:hover,select:hover{background:#e2ebf7;border-color:#99b4d9}
+button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#4679bd}
+[aria-pressed=true],#sweep[aria-pressed=true]{background:#c4d6ef;color:#151818;border-color:transparent}
+#play{background:#161817;color:white;min-width:104px;border:none}
+#play:before{content:'▶';font-size:11px;margin-right:9px}
+#play[data-playing=true]:before{content:'Ⅱ'}
+#stage{background:#17191a;border:0;border-radius:22px}
+#badge,#info{color:white;background:#181918dd;padding:7px 12px;font-weight:550}
+#info{background:#c4d6ef;color:#121515}
+input{accent-color:#222827}
+.transport{margin:14px 0}#time{font-size:14px}
+footer{border-color:#d9dbd5}a{color:#27517e}#error{color:#983914}
+#inspect{background:#e4ecf6}
+[hidden]{display:none!important}
+@media(max-width:760px){main{padding-top:10px}button,select{font-size:12px;padding:8px 10px}header,.group,nav,.row{gap:6px}header b{font-size:24px}canvas{height:45svh;min-height:200px}#play{min-width:74px}#time{font-size:11px}#badge,#info{font-size:10px}nav{justify-content:center}.arc{flex:auto}}
+#angles{color:#181918;background:#f7f6f1;border:none;border-radius:22px;padding:22px;width:min(800px,94vw);box-shadow:0 15px 80px #0003}
+#angles::backdrop{background:#10151388;backdrop-filter:blur(6px)}
+#angles h2{margin:0;font-size:24px;letter-spacing:-1px}
+#angles header{margin-bottom:18px}
+#choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px}
+#choices button{border-radius:16px;padding:7px 7px 12px;text-align:center}
+#choices canvas{height:auto;min-height:0;cursor:pointer;border-radius:11px;margin-bottom:10px;aspect-ratio:16/10;object-fit:contain;background:#191b1b}
+#angles form{margin:0}
+#angles button:focus-visible{outline-offset:1px}
+@media(max-width:520px){#choices{grid-template-columns:1fr 1fr}#angles{padding:14px}}
+#moments{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+#moments button{font-size:12px;background:#e4ecf6;padding:6px 12px}
+@media(max-width:760px){header{position:relative}#full{position:absolute;right:0;top:0}header .group{width:100%}header .group button:not(#full){flex:auto;padding-inline:6px}}
 </style>
 <main>
-<header><b>ghost <small> / Spatial video</small></b>
-<div class="group"><button id="a">Camera A</button><button id="view">3D orbit</button><button id="b">Camera B</button><button id="c" hidden>Camera C</button><button id="d" hidden>Camera D</button><button id="vr" hidden title="Side-by-side for a phone VR viewer">VR</button><button id="ana" hidden title="Red/cyan 3D glasses">3D glasses</button><button id="full">Full screen</button></div></header>
-<div id="stage"><canvas aria-label="Textured video. Drag for a different viewpoint."></canvas><span id="badge">Loading…</span><span id="info"></span></div>
+<header><b><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <path fill="#131414" fill-rule="evenodd" d="M2 34V19a18 18 0 0 1 36 0v15q0 6-5 3l-6-4-5 4q-2 2-4 0l-5-4-6 4q-5 3-5-3Zm11-16a2.5 2.5 0 0 0 5 0v-4a2.5 2.5 0 0 0-5 0Zm10 0a2.5 2.5 0 0 0 5 0v-4a2.5 2.5 0 0 0-5 0Z"/>
+</svg>
+Ghost <small>Spatial video</small></b>
+<div class="group"><button id="view">3D orbit</button><button id="cameras" aria-haspopup="dialog" aria-controls="angles">Cameras ▾</button><button id="vr" hidden title="Side-by-side for a phone VR viewer">VR</button><button id="ana" hidden title="Red/cyan 3D glasses">3D glasses</button><button id="full">Full screen</button></div></header>
+<dialog id="angles" aria-labelledby="angleTitle"><header><h2 id="angleTitle">Choose a camera</h2><form method="dialog"><button>Close</button></form></header><div id="choices"><button id="a">Camera A</button><button id="b">Camera B</button><button id="c" hidden>Camera C</button><button id="d" hidden>Camera D</button></div></dialog><div id="stage"><canvas aria-label="Textured video. Drag for a different viewpoint."></canvas><span id="badge">Loading…</span><span id="info"></span></div>
 <div class="row transport"><button id="play">Play</button><input id="seek" aria-label="Timeline" type="range" min="0" value="0"><span id="time"></span>
 <select id="speed" aria-label="Speed"><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option><option value="1.5">1.5×</option></select></div>
 <nav>
@@ -55,7 +94,7 @@ const $=id=>document.getElementById(id), data=JSON.parse($('clip').textContent),
 $('clip').remove();
 const screen=document.querySelector('canvas'), ctx=screen.getContext('2d'), cache=new Map();
 const [dw,dh]=data.depthSize, W=dw*2,H=dh*2, count=W*H;
-let mode=data.supported?'view':'a', yaw=0, pitch=0, zoom=data.assembly?1.68:1, panX=0, panY=data.assembly ? .18 : 0;
+let mode=data.supported?'view':'a', yaw=0, pitch=0, zoom=data.closeup?1.35:data.assembly?1.68:1, panX=0, panY=data.closeup ? .235 : data.assembly ? .18 : 0;
 let index=0, current, requested=0, playing=false, timer, paintId, generation=0;
 const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
 const surface=document.createElement('canvas'), draw=surface.getContext('2d');
@@ -67,6 +106,16 @@ const focal=data.metric?data.metric.focal*W/data.size[0]:W*.86;
 const baseline=2*data.pivot/focal;
 const degree=Math.PI/180;
 const views=data.views;
+const tableOrbit=Boolean(data.closeup && views && !data.independent);
+const homeFocus=tableOrbit?[.01,-.16,1.06]:[0,0,1];
+if(tableOrbit){
+ focus=homeFocus.slice();zoom=1.62;panX=panY=0;pitch=-16*degree;
+ $('front').textContent='Top';
+ $('wide').parentElement.hidden=true;
+ $('detail').checked=true;
+}
+let activeEye=0;
+if(data.closeup)$('stable').checked=true;
 $('lockLabel').style.display=views?'flex':'none';
 $('stable').onchange=()=>{dirty=true;repaint()};
 const depthUnit=data.depthUnit||1024;
@@ -107,11 +156,31 @@ if(views){
  $('strict').parentElement.hidden=true;
  $('details').textContent=eyes.length+' calibrated cameras · The view uses the nearest real camera as you orbit. Tick Stable orbit to keep Camera A as the main texture. Smooth gaps estimates missing colours. Inspect recorded views for detail.';
  if(data.automatic)$('details').textContent='Automatically estimated cameras · '+(data.static?'Still-scene reconstruction. ':'Audio-aligned replay. ')+'Depth and hidden surfaces are estimates. Camera views preserve the recorded evidence; check them for fine details. Wider rotations may reveal missing surfaces.';
+ if(tableOrbit)$('details').textContent=eyes.length+' fixed cameras · Drag sideways to circle the workbench and vertically to tilt. Click a point to centre it. Hidden surfaces may stretch or leave gaps.';
  if(data.sourceSelection)$('details').textContent+=' Used uploaded videos '+data.sourceSelection.selected.join(', ')+' of '+data.sourceSelection.uploaded+'. Other clips were evaluated, not fused.';
  if(data.credit){
   const links=$('credit').querySelectorAll('a');
   links[0].href=data.assembly?'https://assembly-101.github.io/':'https://github.com/zju3dv/EasyMocap/blob/master/doc/quickstart.md';
   links[1].remove()
+ }
+}
+if(data.independent){
+ $('lockLabel').style.display='none';
+ $('wide').parentElement.hidden=true;
+ $('details').textContent='Three synchronized recordings · Select a camera, then 3D orbit to explore its estimated depth. Each angle has its own mesh. Use the recordings to verify contact.';
+ if(data.sourceURL==='https://huggingface.co/datasets/1g0rrr/release4_i_center'){
+  const moments=document.createElement('div');moments.id='moments';
+  $('stage').after(moments);
+  for(const [sec,name] of [[0,'Setup'],[19,'PCB pickup'],[28,'Alignment'],[30,'Insertion'],[34,'Release']]){
+   const jump=document.createElement('button');
+   jump.textContent='0:'+String(sec).padStart(2,'0')+'  '+name;
+   jump.onclick=()=>{pause();reset();show(frames.findIndex(f=>f.ms>=sec*1000))};
+   moments.append(jump)
+  }
+  $('credit').hidden=false;
+  $('credit').querySelector('a').href=data.sourceURL;
+  $('credit').querySelectorAll('a')[1].remove();
+  $('credit').querySelector('span').textContent='PCB connector insertion · 1g0rrr · episode 0';
  }
 }
 function photo(s,type='jpeg'){
@@ -266,7 +335,7 @@ function reproject(){
 function cameraPoint(point,eye){
  if(views){
   const [x,y,z]=views[eye].projection.map(r=>r[0]*point[0]+r[1]*point[1]+r[2]*point[2]+r[3]);
-  return z>0?[x/z,y/z]:null
+  return z>0?(data.independent?texturePoint(x/z,y/z,eye):[x/z,y/z]):null
  }
  const [x,y,z]=point;
  const u=W/2+focal*(x-(eye-.5)*baseline*(1-z))/z;
@@ -287,6 +356,7 @@ function cameraPoint(point,eye){
 let lastInspection;
 function inspect(){
  $('inspect').hidden=!selection;
+ if(data.independent){$('inspect').hidden=true;return}
  if(!selection)return;
  if(viewBox){
   const [left,top,scale]=viewBox;
@@ -345,7 +415,7 @@ function createRenderer(){
  uniform mat3 ray;
  uniform vec3 origin;
  uniform int viewCount;
- uniform bool calibrated;
+ uniform bool calibrated,tableOrbit;
  uniform float depthUnit;
  uniform vec3 target;
  uniform vec3 transform;
@@ -370,6 +440,13 @@ function createRenderer(){
   // continuously as the viewer moves away from the captured angle.
   vec2 pos=vec2(rotation.x*d.x-rotation.y*d.z,rotation.z*d.y-rotation.w*along);
   float distanceZ=target.z+rotation.z*along+rotation.w*d.y;
+  if(tableOrbit){
+   // The reference camera looks down at the bench. Spin around its
+   // normal, then tilt around the new horizontal axis through the pivot.
+   vec2 planar=mat2(rotation.x,rotation.y,-rotation.y,rotation.x)*d.xy;
+   pos=vec2(planar.x,rotation.z*planar.y-rotation.w*d.z);
+   distanceZ=target.z+rotation.w*planar.y+rotation.z*d.z;
+  }
   if(!calibrated)pos.x-=.5*optics.w*(distanceZ-target.z);
   vec2 ndc=(pos*optics.z*transform.z+transform.xy*distanceZ)/vec2(size);
   gl_Position=vec4(ndc.x,-ndc.y,distanceZ-.16,distanceZ);
@@ -381,7 +458,7 @@ function createRenderer(){
  compile(gl.FRAGMENT_SHADER,`#version 300 es
  precision highp float;
  uniform sampler2D camera;
- uniform bool strictMode,picking;
+ uniform bool strictMode,picking,tableOrbit;
  uniform highp int eye;
  uniform vec2 shape;
  uniform float detail,zoomLevel,renderScale;
@@ -398,7 +475,7 @@ function createRenderer(){
   float area=(gy.x*gx.y-gx.x*gy.y)*4.*zoomLevel*zoomLevel;
   // A long narrow triangle can preserve area while smearing an edge.
   float shear=2.*zoomLevel*max(length(gx),length(gy));
-  if(area<.32 || area<.29*shear)discard;
+  if(tableOrbit ? (area<.135 || area<.135*shear) : (area<.32 || area<.29*shear))discard;
   if(support<0.||(strictMode&&support<.999)||slope>.05*rangeZ||
      any(lessThan(st,vec2(0.)))||any(greaterThan(st,vec2(1.))))discard;
   if(picking){
@@ -407,7 +484,7 @@ function createRenderer(){
    result=vec4(mod(id,256.),mod(floor(id/256.),256.),floor(id/65536.),255.)/255.;
    return;
   }
-  vec3 color=texture(camera,st).rgb;
+  vec3 color=texture(camera,st,-.32*detail).rgb;
   // Sharpen at the projected pixel footprint, not full-resolution texel spacing.
   vec2 dx=dFdx(st),dy=dFdy(st);
   vec3 neighbours=(texture(camera,st+dx).rgb+texture(camera,st-dx).rgb+
@@ -419,11 +496,12 @@ function createRenderer(){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
  gl.useProgram(program);
  const loc={};
- for(const name of ['ray','origin','viewCount','calibrated','depths','camera','eye','shape','optics','rotation','target','transform','strictMode','picking','detail','zoomLevel','renderScale'])
+ for(const name of ['ray','origin','tableOrbit','viewCount','calibrated','depths','camera','eye','shape','optics','rotation','target','transform','strictMode','picking','detail','zoomLevel','renderScale'])
   loc[name]=gl.getUniformLocation(program,name);
  gl.uniform1f(gl.getUniformLocation(program,'depthUnit'),depthUnit);
  gl.uniform1i(loc.viewCount,eyes.length);
  gl.uniform1i(loc.calibrated,!!views);
+ gl.uniform1i(loc.tableOrbit,tableOrbit);
  gl.uniform4f(loc.optics,data.pivot,data.minimum,focal,baseline);
  gl.uniform2f(loc.shape,dw,dh);
  gl.uniform1i(loc.depths,0);
@@ -550,7 +628,7 @@ function createRenderer(){
     c.rgb=mix(c.rgb,(n+s+e+w).rgb*.25,.4*smoothstep(.014,.05,edge));
    }
   }
-  result=vec4(c.a==0.?vec3(23.,20.,29.)/255.:c.rgb,1.);
+  result=vec4(c.a==0.?vec3(23.,25.,26.)/255.:c.rgb,1.);
  }`,resolve);
  gl.linkProgram(resolve);
  if(!gl.getProgramParameter(resolve,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(resolve));
@@ -603,7 +681,7 @@ function createRenderer(){
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,grid.buffer);
   gl.uniform1i(loc.strictMode,strict);
   gl.uniform1i(loc.picking,picking);
-  gl.uniform1f(loc.detail,$('detail').checked?.45:0);
+  gl.uniform1f(loc.detail,$('detail').checked?(tableOrbit ? .9:.45):0);
   gl.uniform1f(loc.zoomLevel,zoom);
   gl.uniform3fv(loc.target,focus);
   gl.uniform3f(loc.transform,offsetX,offsetY,zoom);
@@ -615,6 +693,10 @@ function createRenderer(){
    const [x,y,z]=views[i].center;
    // Penalize off-axis cameras when the requested orbit is almost horizontal.
    // This keeps a high side camera from replacing the front view during a pan.
+   if(tableOrbit){
+    const sn=Math.sin(pitch);
+    return Math.hypot(x-focus[0]+sn*Math.sin(yaw),y-focus[1]+sn*Math.cos(yaw),z-focus[2]+Math.cos(pitch))
+   }
    const verticalWeight=1+.5*Math.max(0,1-Math.abs(pitch)*3);
    return Math.hypot(x+Math.sin(yaw)*Math.cos(pitch),verticalWeight*(y+Math.sin(pitch)),z-1+Math.cos(yaw)*Math.cos(pitch))
   };
@@ -629,7 +711,7 @@ function createRenderer(){
   const front=Math.abs(yaw)+Math.abs(pitch)<.0001;
   const separation=views?distance(order[1])-distance(order[0]):1;
   const weight=smooth&&!stable?clamp(1-separation/.15,0,1):0;
-  const transition=.5*weight*weight*(3-2*weight);
+  const transition=data.independent?0:.5*weight*weight*(3-2*weight);
   function projectEye(eye,primary){
    if(views){
     gl.uniformMatrix3fv(loc.ray,false,[0,1,2].flatMap(col=>views[eye].ray.map(row=>row[col])));
@@ -644,7 +726,8 @@ function createRenderer(){
   }
   // Keep the primary texture continuous across angles. Other cameras
   // contribute only where the reference surface has no projection.
-  const drawOrder=stable?eyes:order||(front?[0]:[preferred,1-preferred]);
+  if(data.independent)preferred=activeEye;
+  const drawOrder=data.independent?[activeEye]:stable?eyes:order||(front?[0]:[preferred,1-preferred]);
   if(transition>0){
    for(const eye of drawOrder)projectEye(eye,order[1]);
    gl.activeTexture(gl.TEXTURE7);
@@ -690,9 +773,31 @@ $('detail').disabled=!gpu;
 $('detail').checked=false;
 $('detail').onchange=()=>{dirty=true;repaint()};
 let dirty=true;
+const thumbs=eyes.map(eye=>{
+ const button=$('abcd'[eye]),thumb=document.createElement('canvas');
+ thumb.setAttribute('aria-hidden','true');button.prepend(thumb);
+ return thumb
+});
+function updateAngles(){
+ if(!current||!$('angles').open)return;
+ thumbs.forEach((thumb,eye)=>{
+  const frame=current['abcd'[eye]],button=$('abcd'[eye]);
+  button.disabled=!frame;
+  if(!frame){thumb.width=1;return}
+  const w=Math.min(400,frame.width),h=Math.round(w*frame.height/frame.width);
+  if(thumb.width!==w||thumb.height!==h){thumb.width=w;thumb.height=h}
+  thumb.getContext('2d').drawImage(frame,0,0,w,h)
+ })
+}
+$('cameras').onclick=()=>{$('angles').showModal();updateAngles()};
+$('angles').onclick=e=>{if(e.target===$('angles')&&!e.target.matches(':hover'))e.target.close()};
 function render(){
  if(!current)return;
  const f=frames[index];
+ updateAngles();
+ const raw=['a','b','c','d'].includes(mode);
+ $('cameras').textContent=raw?'Camera '+mode.toUpperCase()+' ▾':'Cameras ▾';
+ $('cameras').setAttribute('aria-pressed',String(raw));
  if((mode==='vr'||mode==='ana')&&current.b){
   const w=screen.width,h=screen.height,a=current.a,b=current.b;
   ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
@@ -741,7 +846,7 @@ function render(){
  $('pose').textContent=use3d?Math.round(yaw/degree)+'° / '+Math.round(pitch/degree)+'°':'';
  $('badge').textContent=use3d?'3D orbit':useB&&!current.b?'B unavailable · Camera A':mode==='view'?'Low coverage · '+label:label;
  inspect();
- $('info').textContent=use3d&&views?eyes.length+' cameras':use3d?Math.round(f.coverage*100)+'% matched':'Recorded · '+src.width+' × '+src.height;
+ $('info').textContent=use3d&&data.independent?'Estimated · Camera '+('ABC'[activeEye]):use3d&&views?eyes.length+' cameras':use3d?Math.round(f.coverage*100)+'% matched':'Recorded · '+src.width+' × '+src.height;
  $('time').textContent=(f.ms/1000).toFixed(2)+' / '+(frames.at(-1).ms/1000).toFixed(2)+' s';
  $('seek').value=index;$('zoom').textContent=zoom.toFixed(1)+'×';
  const selected=mode;
@@ -775,7 +880,7 @@ function pause(){
  if(playing){generation++;requested=index}
  playing=false;playSession++;
  cancelAnimationFrame(timer);
- $('play').textContent='Play'
+ $('play').dataset.playing='false';$('play').textContent='Play'
 }
 async function tick(now){
  if(!playing)return;
@@ -797,7 +902,7 @@ $('play').onclick=async()=>{
  if(playing)return pause();
  if(index===frames.length-1)await show(0);
  playing=true;
- $('play').textContent='Pause';
+ $('play').dataset.playing='true';$('play').textContent='Pause';
  syncClock();
  timer=requestAnimationFrame(tick)
 };
@@ -808,6 +913,7 @@ $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 // renderer has to invent surfaces, so keep the default orbit inside that wedge.
 const span=Math.atan(Math.abs(baseline));
 function limits(){
+ if(tableOrbit)return [-Infinity,Infinity,-72*degree,72*degree];
  if($('wide').checked)return [-75*degree,75*degree,-65*degree,65*degree];
  if(views){
   // Each calibrated camera sits at a known orbit angle around the target.
@@ -824,7 +930,7 @@ function limits(){
 }
 function move(x,y){
  const [y0,y1,p0,p1]=limits();
- mode='view';yaw=clamp(x,y0,y1);pitch=clamp(y,p0,p1);
+ mode='view';yaw=tableOrbit?Math.atan2(Math.sin(x),Math.cos(x)):clamp(x,y0,y1);pitch=clamp(y,p0,p1);
  dirty=true;repaint()
 }
 function stopSweep(){
@@ -837,10 +943,14 @@ $('sweep').onclick=()=>{
  sweeping=true;
  $('sweep').setAttribute('aria-pressed','true');
  $('sweep').textContent='Stop orbit';
- const start=performance.now();
+ const start=performance.now(), initialYaw=yaw, initialPitch=pitch;
  function sweep(now){
   if(!sweeping)return;
   const phase=(now-start)/1600;
+  if(tableOrbit){
+   move(initialYaw+phase*.68,initialPitch+(Math.min(-.3,initialPitch)-initialPitch)*Math.min(1,phase));
+   sweepId=requestAnimationFrame(sweep);return
+  }
   if(views){move(.52*Math.sin(phase),.07*Math.sin(phase*2));sweepId=requestAnimationFrame(sweep);return}
   const arc=Math.min(.34,Math.atan(baseline));
   move(arc*(Math.cos(phase)-1)*.5,.055*Math.sin(phase));
@@ -849,16 +959,20 @@ $('sweep').onclick=()=>{
  sweepId=requestAnimationFrame(sweep)
 };
 $('front').onclick=()=>{stopSweep();move(0,0)};
-$('side').onclick=()=>{stopSweep();move(views?-.49:-Math.min(20*degree,Math.atan(baseline)),-4*degree)};
+$('side').onclick=()=>{stopSweep();if(tableOrbit)return move(.55,-.48);move(views?-.49:-Math.min(20*degree,Math.atan(baseline)),-4*degree)};
 $('strict').onchange=()=>{dirty=true;repaint()};
 $('wide').onchange=()=>move(yaw,pitch);
 for(const k of ['a','b','c','d','view','vr','ana'])$(k).onclick=()=>{
  stopSweep();
  if(selection)panX=panY=0;
+ if(data.independent && 'abc'.includes(k)){
+  activeEye='abc'.indexOf(k);selection=null;focus=[0,0,1];yaw=pitch=panX=panY=0;zoom=1;dirty=true
+ }
+ if($('angles').open)$('angles').close();
  mode=k;repaint()
 };
 function reset(){
- stopSweep();selection=null;focus=[0,0,1];zoom=1;panX=panY=0;move(0,0)
+ stopSweep();selection=null;focus=homeFocus.slice();zoom=tableOrbit?1.62:1;panX=panY=0;move(0,tableOrbit?-16*degree:0)
 }
 $('close').onclick=reset;
 function pick(e){
@@ -921,12 +1035,15 @@ screen.onpointermove=e=>{
  }else{
   if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<4)return;
   tap=null;
-  move(yaw+dx*2.6,pitch-dy*1.9)
+  move(yaw+dx*(tableOrbit?6.28:2.6),pitch-dy*(tableOrbit?2.8:1.9))
  }
 };
 screen.onlostpointercapture=e=>pointers.delete(e.pointerId);
 document.onkeydown=e=>{
- if(['SELECT','INPUT'].includes(e.target.tagName))return;
+ if(e.key==='Escape'&&!$('angles').open&&window.parent!==window&&!document.fullscreenElement&&window.location.origin!=='null'){
+  window.parent.postMessage('ghost-close-demo',window.location.origin)
+ }
+ if($('angles').open||['SELECT','INPUT'].includes(e.target.tagName))return;
  if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();$('play').click()}
  if(e.key==='ArrowLeft'||e.key==='ArrowRight')step(e.key==='ArrowLeft'?-1:1)
 };

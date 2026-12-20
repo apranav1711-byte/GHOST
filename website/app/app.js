@@ -11,7 +11,7 @@ document.addEventListener('click',event=>{
  if(link){event.preventDefault();location.hash=link.getAttribute('href');}
 });
 const content = $('#content');
-let server = localStorage.getItem('ghost-server') || '';
+let server = location.origin===publicOrigin?publicOrigin:localStorage.getItem('ghost-server') || (location.hostname==='appassets.androidplatform.net'?publicOrigin:'');
 let catalog = [...samples];
 let activeLesson = null;
 let renderVersion = 0;
@@ -38,16 +38,20 @@ function validServer(value) {
 }
 async function api(path, options = {}) {
  if (!server) throw Error('Connect to your laptop first.');
+ if(online()){
+  path='/api/ghost?route='+path.slice(5).replace('?','&');
+  if(options.body instanceof FormData)options={...options,body:JSON.stringify(Object.fromEntries(options.body)),headers:{'Content-Type':'application/json'}};
+ }
  const controller = new AbortController();
- const timer = setTimeout(() => controller.abort(), 15000);
+ const timer = setTimeout(() => controller.abort(), 45000);
  try {
   const response = await fetch(server + path, {...options,signal:controller.signal,headers:{...(profile() ? {Authorization:'Bearer ' + profile().token} : {}),...options.headers}});
   let body;
-  try {body = await response.json();} catch {throw Error('The laptop returned an unexpected response. Check its address.');}
+  try {body = await response.json();} catch {throw Error('Ghost returned an unexpected response. Try again.');}
   if (!response.ok) throw Error(typeof body.detail === 'string' ? body.detail : 'Check your lesson details and try again.');
   return body;
  } catch(error) {
-  if (error.name === 'AbortError' || error instanceof TypeError) throw Error('Cannot reach the laptop. Check that Ghost is running and both devices use the same Wi-Fi.');
+  if (error.name === 'AbortError' || error instanceof TypeError) throw Error('Cannot reach Ghost. Check your connection and retry.');
   throw error;
  } finally {clearTimeout(timer);}
 }
@@ -58,7 +62,7 @@ function formData(values) {
 }
 function connectionState(ok) {
  $('#connection').classList.toggle('connected', ok);
- $('#connection-label').textContent = ok ? 'Laptop connected' : server ? 'Check connection' : 'Connect laptop';
+ $('#connection-label').textContent = online()?(ok?'Online':'Connecting…'):ok ? 'Laptop connected' : server ? 'Check connection' : 'Connect laptop';
 }
 function openSettings() {$('#server').value=server;$('#connect-error').textContent='';$('#settings').showModal();}
 $('#connection').onclick=openSettings;
@@ -86,10 +90,11 @@ document.querySelectorAll('[data-close]').forEach(button=>button.onclick=()=>$('
 $('#profile-form').onsubmit=async event=>{
  event.preventDefault();event.submitter.disabled=true;
  try{
+  if(!online()&&$('#creator-code'))$('#creator-code').parentElement.remove();
   const user=await api('/api/profile',{method:'POST',body:new FormData(event.target)});
   const profiles=stored('ghost-profiles',{});profiles[server]=user;
   localStorage.setItem('ghost-profiles',JSON.stringify(profiles));
-  $('#profile').close();render();
+  $('#profile').close();event.target.reset();render();
  }catch(error){$('#profile-error').textContent=error.message;}
  finally{event.submitter.disabled=false;}
 };
@@ -124,7 +129,7 @@ async function library(isSaved,version) {
   try{
    const url=new URL(event.target.querySelector('input').value.trim());
    if(url.protocol==='ghost:')return receiveLesson({id:url.pathname.split('/').filter(Boolean)[0],server:url.searchParams.get('server')});
-   const match=url.pathname.match(/^\/lesson\/([a-f0-9]{16})$/);
+   const match=url.pathname.match(/^\/lesson\/([a-f0-9]{16}|demo-(?:kitchen|packing|soldering))$/);
    if(!match)throw Error();
    receiveLesson({id:match[1],server:url.origin});
   }catch{toast('Paste the Ghost lesson link from the video description.');}
@@ -135,15 +140,18 @@ async function library(isSaved,version) {
   catalog=[...remote,...samples];connectionState(true);update();
  }catch(error){if(version===renderVersion){connectionState(false);$('#library-status').innerHTML='<p class="error">'+escape(error.message)+'</p>';}}
 }
-function shareURL(item) {return server+'/lesson/'+item.id;}
+function shareURL(item) {return (item.sample?publicOrigin:server)+'/lesson/'+item.id;}
 function openReplay(item) {
  activeLesson=item;
  $('#player-title').textContent=item.title;
  $('#player').showModal();
- const path=item.sample?'../demos/'+item.sample+'.html':server+'/replay/'+item.id+(item.status==='published'?'':'?access='+encodeURIComponent(profile()?.token||''));
+ const iframe=$('#player iframe');
+ iframe.removeAttribute('sandbox');iframe.removeAttribute('srcdoc');
+ if(online()&&!item.sample&&!item.example)return cloudViewer(item);
+ const path=item.example?'../demos/'+item.example+'.html':item.sample?'../demos/'+item.sample+'.html':server+'/replay/'+item.id+(item.status==='published'?'':'?access='+encodeURIComponent(profile()?.token||''));
  $('#player iframe').src=path;
 }
-$('#player').addEventListener('close',()=>{$('#player iframe').removeAttribute('src');});
+$('#player').addEventListener('close',()=>{$('#player iframe').removeAttribute('src');$('#player iframe').removeAttribute('srcdoc');});
 window.addEventListener('message',event=>{
  if(event.source===$('#player iframe').contentWindow&&event.data==='ghost-close-demo')$('#player').close();
 });
@@ -176,7 +184,7 @@ async function lesson(id,version) {
  activeLesson=item;
  const draft=item.status!=='published';
  const own=!!profile();
- const link=!window.GhostNative&&!item.sample&&item.status==='published'?'<div class="open-app"><div><strong>Continue in Ghost</strong><p>Open this lesson in your installed app.</p></div><a href="ghost://lesson/'+item.id+'?server='+encodeURIComponent(server)+'">Open app</a></div>':'';
+ const link=!window.GhostNative&&location.hostname!=='appassets.androidplatform.net'&&item.status==='published'?'<div class="open-app"><div><strong>Continue in Ghost</strong><p>Open this lesson in your installed app.</p></div><a href="ghost://lesson/'+item.id+'?server='+encodeURIComponent(item.sample?'':server)+'">Open app</a></div>':'';
  content.innerHTML='<a class="back" href="'+(draft?'#studio':'#learn')+'">â€¹ Back</a>'+link+
  (item.sample?'<img class="lesson-cover" src="../demos/'+item.sample+'.jpg" alt="">':'')+
  '<div class="lesson-intro"><div><span class="tag">'+escape(item.category)+'</span><h1 style="margin-top:15px">'+escape(item.title)+'</h1><p class="author">By '+escape(item.author)+'</p><p class="description">'+escape(item.description)+'</p>'+
@@ -185,7 +193,7 @@ async function lesson(id,version) {
  (['published','ready'].includes(item.status)?'<button id="watch" class="primary">Open 3D replay</button>':'')+
  (item.youtube?'<a class="secondary" target="_blank" rel="noopener" href="'+escape(item.youtube)+'">Watch on YouTube â†—</a>':'')+
  (item.status==='published'?'<button id="save" class="secondary">'+(saved().includes(saveKey(item))?'Saved âœ“':'Save lesson')+'</button>':'')+
- (item.status==='published'&&!item.sample?'<button class="secondary" id="share-lesson">Share lesson</button>':'')+
+ (item.status==='published'?'<button class="secondary" id="share-lesson">Share lesson</button>':'')+
  (item.status==='ready'&&own?'<button class="secondary" id="publish">Publish lesson</button>':'')+
  '</div></aside></div><div id="job-status"></div>';
  $('#watch')?.addEventListener('click',()=>openReplay(item));
@@ -205,7 +213,7 @@ async function lesson(id,version) {
  if(draft){
   $('#job-status').innerHTML='<div class="status-panel"><strong>'+escape({draft:'Add your replay',uploading:'Uploading clips',queued:'Waiting for the laptop',processing:'Building your 3D replay',failed:'Processing needs attention',ready:'Ready to publish'}[item.status]||item.status)+'</strong><p>'+escape(item.error||item.stage||'Processing runs on the laptop. You can leave this screen and return later.')+'</p>'+
   (['queued','processing','uploading'].includes(item.status)?'<div class="progress"><span></span></div>':'')+
-  (['draft','failed'].includes(item.status)?'<a href="#upload/'+id+'" class="primary" style="margin-top:15px">Add recording</a>':'')+'</div>';
+  (['draft','failed'].includes(item.status)||(online()&&item.status==='processing')?'<a href="#upload/'+id+'" class="primary" style="margin-top:15px">Add recording</a>':'')+'</div>';
   if(['processing','queued','uploading'].includes(item.status))poll=setTimeout(()=>render(),4000);
  }
 }
@@ -216,12 +224,24 @@ async function studio(version) {
   $('#studio-connect').onclick=openSettings;return;
  }
  if(!profile()){
+  if(online()&&!$('#creator-code')){
+   $('#profile-form p').textContent='Enter an invite for a new workspace or your existing workspace key to sign in.';
+   $('#profile-error').insertAdjacentHTML('beforebegin','<label>Creator invite<input required type="password" id="creator-code" name="code" autocomplete="off"></label>');
+  }
   content.innerHTML=empty('Create your professional profile.','Publish a lesson, copy its link and add it to your YouTube description.','<button class="primary" id="create-profile">Create profile</button>');
   $('#create-profile').onclick=()=>{$('#profile-error').textContent='';$('#profile').showModal();};return;
  }
  content.innerHTML='<div class="profile-banner"><div><p>Professional workspace</p><h1>'+escape(profile().name)+'</h1><p>Create a 3D companion for your YouTube tutorials.</p></div><a class="primary" href="#create">New lesson</a></div><div id="mine"><p>Loading your lessonsâ€¦</p></div>';
  try{
+  if(online()){
+   const actions=document.createElement('div');actions.className='buttons';
+   actions.innerHTML='<button class="secondary" id="copy-key">Copy private workspace key</button><button class="secondary" id="logout">Sign out</button>';
+   $('#mine').before(actions);
+   $('#copy-key').onclick=async()=>{try{await navigator.clipboard.writeText(profile().token);toast('Private key copied. Store it securely.')}catch{toast('Clipboard unavailable. Keep this browser signed in.')}};
+   $('#logout').onclick=()=>{const profiles=stored('ghost-profiles',{});delete profiles[server];localStorage.setItem('ghost-profiles',JSON.stringify(profiles));render()};
+  }
   const items=await api('/api/mine');if(version!==renderVersion)return;
+  $('#mine').insertAdjacentHTML('beforebegin','<div class="summary">'+[['Lessons',items.length],['Published',items.filter(i=>i.status==='published').length],['In progress',items.filter(i=>['processing','queued','uploading'].includes(i.status)).length],['Failed',items.filter(i=>i.status==='failed').length]].map(([label,n])=>'<div>'+label+'<strong>'+n+'</strong></div>').join('')+'</div>');
   $('#mine').innerHTML=items.length?'<div class="cards">'+items.map(card).join('')+'</div>':empty('Your first lesson starts here.','Add a title and YouTube link, then upload your recordings or a Ghost replay.','<a href="#create" class="primary">Create a lesson</a>');
   if(items.some(i=>['processing','queued','uploading'].includes(i.status)))poll=setTimeout(render,5000);
  }catch(error){if(version===renderVersion)$('#mine').innerHTML='<p class="error">'+escape(error.message)+'</p>';}
@@ -241,6 +261,7 @@ function create() {
  };
 }
 function upload(id) {
+ if(online()&&profile()&&/^[a-f0-9]{16}$/.test(id))return cloudUpload(id);
  if(!server||!profile()){location.hash='studio';return;}
  content.innerHTML='<a href="#lesson/'+escape(id)+'" class="back">â€¹ Lesson details</a><div class="form-panel"><h1>Bring the skill into 3D.</h1><p>Choose how to add your replay. Keep the laptop running until processing finishes.</p>'+
  '<label>Recording source<select id="upload-type"><option value="videos">Camera recordings</option><option value="replay">Existing Ghost replay file</option><option value="example">Use a submission example</option></select></label>'+
@@ -351,7 +372,7 @@ async function render() {
 window.receiveLesson=async({id,server:incoming})=>{
  if(!/^[a-zA-Z0-9-]{1,64}$/.test(id)){toast('Invalid lesson link.');return;}
  try{
-  if(incoming){server=validServer(incoming);localStorage.setItem('ghost-server',server);}
+  if(incoming&&!id.startsWith('demo-')){if(validServer(incoming)!==publicOrigin&&validServer(incoming)!==server)throw Error('Connect to this server in Settings first.');server=validServer(incoming);localStorage.setItem('ghost-server',server);}
   connectionState(false);
   if(location.hash==='#lesson/'+id)await render();else location.hash='lesson/'+id;
  }catch(error){toast(error.message);}
@@ -363,10 +384,11 @@ window.ghostBack=()=>{
  return false;
 };
 window.addEventListener('hashchange',()=>{window.scrollTo(0,0);render();});
-const linked=location.pathname.match(/^\/lesson\/([a-f0-9]{16})$/);
-if(linked){receiveLesson({id:linked[1],server:location.origin});}
+const linked=location.pathname.match(/^\/lesson\/([a-f0-9]{16}|demo-(?:kitchen|packing|soldering))$/);
+if(linked){if(location.port==='8188')server=location.origin;receiveLesson({id:linked[1],server:location.origin});}
 else{
  if(!server&&location.port==='8188'){server=location.origin;localStorage.setItem('ghost-server',server);}
  render();
 }
+if(location.origin===publicOrigin){$('#connection').disabled=true;$('#connection').setAttribute('aria-label','Service status');}
 if(server)api('/api/health').then(()=>connectionState(true)).catch(()=>connectionState(false));

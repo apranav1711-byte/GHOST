@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghost · Motherboard inspection</title>
+<style>
+@font-face{font-family:DM;src:url('/assets/dmsans.woff2')}
+*{box-sizing:border-box}body{background:#f7f6f1;color:#181918;margin:0 auto;width:min(1220px,94%);font:500 14px DM,Arial,sans-serif}
+header,nav,section{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:16px 0}
+strong{display:flex;align-items:center;gap:9px;font-size:29px;letter-spacing:-1.6px}img{width:30px}nav{margin-left:auto;padding:0}
+button,select{font:inherit;color:inherit;background:#fffef9;border:1px solid #deded7;border-radius:30px;padding:10px 16px;cursor:pointer}button:hover,select{background:#c4d6ef}canvas{width:100%;height:72dvh;display:block;touch-action:none;border-radius:22px;cursor:grab}canvas:active{cursor:grabbing}
+small,a{color:#505452;font-size:13px}label{margin-right:auto}input{accent-color:#161817}
+@media(max-width:700px){canvas{height:59dvh}nav{margin-left:0}button,select{padding:8px 12px}}
+</style>
+<header><strong><img src="/assets/ghost.svg" alt="">Ghost</strong>Motherboard inspection<nav>
+<select id="stage" aria-label="Disassembly step"><option value="12">12 · Before CPU removal</option><option value="21">21 · CPU removed</option><option selected value="35">35 · Board exposed</option></select>
+<button id="home">Reset view</button><button id="full">Full screen</button></nav></header>
+<canvas aria-label="Motherboard scan"></canvas>
+<section><label><input id="solo" type="checkbox" checked> Isolate motherboard</label><span id="status">Loading scan…</span><button id="tilt">Side view</button><button id="minus">−</button><button id="plus">+</button></section>
+<small>Drag to orbit · Scroll or pinch to zoom · Shift-drag to pan · Double-click to recenter<br>OptiPlex 7020 · Three recorded scan steps. Surfaces hidden from the scanner have gaps. <a href="https://huggingface.co/datasets/ChangChrisLiu/EoL3D-Desktop-Disassembly">EoL3D D13</a> · Local research preview</small>
+<script>
+const $=id=>document.getElementById(id),c=document.querySelector('canvas'),g=c.getContext('webgl2',{antialias:true});
+const prog=g.createProgram();
+function shader(type,src){
+ const sh=g.createShader(type);g.shaderSource(sh,'#version 300 es\n'+src);g.compileShader(sh);
+ if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh));g.attachShader(prog,sh)
+}
+shader(g.VERTEX_SHADER,`layout(location=0) in vec3 pos;
+layout(location=1) in vec4 col;
+uniform vec4 rot;uniform vec4 view;uniform vec2 off;
+out vec3 rgb;
+void main(){
+ vec3 p=vec3(pos.x*rot.x+pos.z*rot.y,pos.y,-pos.x*rot.y+pos.z*rot.x);
+ p.yz=mat2(rot.z,rot.w,-rot.w,rot.z)*p.yz;
+ float w=1.+p.z/700.;
+ gl_Position=vec4(vec2(p.x,-p.y)*view.xy+off*w,p.z/450.,w);
+ if(view.w>0. && col.a==0.)gl_Position.x=10.;
+ gl_PointSize=max(1.5,view.z/w);
+ rgb=pow(col.rgb,vec3(.76));
+}`);
+shader(g.FRAGMENT_SHADER,`precision highp float;in vec3 rgb;out vec4 color;
+void main(){if(length(gl_PointCoord-.5)>.5)discard;color=vec4(rgb,1.);}`);
+g.linkProgram(prog);g.useProgram(prog);g.enable(g.DEPTH_TEST);g.clearColor(.085,.095,.098,1);
+g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.enableVertexAttribArray(0);g.enableVertexAttribArray(1);
+g.vertexAttribPointer(0,3,g.FLOAT,false,16,0);g.vertexAttribPointer(1,4,g.UNSIGNED_BYTE,true,16,12);
+let a,b,z,x,y,n=0,seq=0;
+function draw(){
+ const scale=Math.min(c.width,c.height)/290*z;
+ g.viewport(0,0,c.width,c.height);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
+ g.uniform4f(g.getUniformLocation(prog,'rot'),Math.cos(a),Math.sin(a),Math.cos(b),Math.sin(b));
+ g.uniform4f(g.getUniformLocation(prog,'view'),2*scale/c.width,2*scale/c.height,scale*1.14,+$('solo').checked);
+ g.uniform2f(g.getUniformLocation(prog,'off'),x,y);
+ if(n)g.drawArrays(g.POINTS,0,n)
+}
+function home(){a=-.18;b=.22;z=1;x=y=0;draw()}
+home();new ResizeObserver(()=>{c.width=c.clientWidth*devicePixelRatio;c.height=c.clientHeight*devicePixelRatio;draw()}).observe(c);
+async function load(){
+ const id=++seq;$('status').textContent='Loading scan…';
+ const res=await fetch($('stage').value+'.bin');if(!res.ok)throw Error('Scan unavailable');
+ const bytes=await res.arrayBuffer();if(id!==seq)return;
+ g.bufferData(g.ARRAY_BUFFER,bytes,g.STATIC_DRAW);n=bytes.byteLength/16;$('status').textContent='3D scan · '+n.toLocaleString()+' points';draw()
+}
+$('stage').onchange=()=>load().catch(e=>$('status').textContent=e.message);$('stage').onchange();
+$('solo').onchange=draw;$('home').onclick=home;$('tilt').onclick=()=>{a=.8;b=-.4;draw()};
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+function zoom(f){z=Math.max(.35,Math.min(9,z*f));draw()}
+$('plus').onclick=()=>zoom(1.25);$('minus').onclick=()=>zoom(.8);
+c.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.001))};c.ondblclick=home;
+const touches=new Map(),dist=()=>{const [p,q]=touches.values();return Math.hypot(p.clientX-q.clientX,p.clientY-q.clientY)};
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);touches.set(e.pointerId,e)};
+c.onlostpointercapture=e=>touches.delete(e.pointerId);
+c.onpointermove=e=>{
+ const prev=touches.get(e.pointerId);if(!prev)return;
+ const old=touches.size===2?dist():0;touches.set(e.pointerId,e);
+ if(old)return zoom(dist()/old);
+ const dx=e.clientX-prev.clientX,dy=e.clientY-prev.clientY;
+ if(e.shiftKey){x+=2*dx/c.clientWidth;y-=2*dy/c.clientHeight}else{a+=dx*.007;b-=dy*.007}draw()
+};
+</script></html>
